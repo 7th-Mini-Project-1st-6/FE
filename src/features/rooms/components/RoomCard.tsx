@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui";
 import type { MemberGrade } from "@/features/member/types";
-import { cn } from "@/lib/cn";
 import { EQUIPMENT_LABEL } from "../constants";
 import type { RoomSummary } from "../types";
 
@@ -14,15 +13,12 @@ type RoomCardProps = {
   showAvailable?: boolean;
 };
 
-const PLACEHOLDER_TONES = ["bg-surface", "bg-accent-soft", "bg-surface-strong"];
-
 export function RoomCard({ room, query, grade = "BASIC", showAvailable }: RoomCardProps) {
   const href = query ? `/rooms/${room.id}?${query}` : `/rooms/${room.id}`;
-  const tone = PLACEHOLDER_TONES[room.id.length % PLACEHOLDER_TONES.length];
 
   return (
     <Link href={href} className="group block">
-      <div className={cn("relative aspect-[4/3] overflow-hidden rounded-xl", tone)}>
+      <div className="bg-surface relative aspect-[4/3] overflow-hidden rounded-xl">
         {room.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- 이미지 도메인이 정해지면 next/image로 교체
           <img
@@ -31,9 +27,7 @@ export function RoomCard({ room, query, grade = "BASIC", showAvailable }: RoomCa
             className="size-full object-cover transition group-hover:scale-105"
           />
         ) : (
-          <div className="text-sub flex size-full items-center justify-center">
-            <Icon name="building" size={40} />
-          </div>
+          <div className="size-full" aria-hidden="true" />
         )}
         {showAvailable && (
           <span className="bg-accent text-on-accent absolute top-2 left-2 rounded-full px-2 py-0.5 text-xs font-semibold">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Icon, IconButton } from "@/components/ui";
+import { IconButton } from "@/components/ui";
 
 type Props = {
   images: string[];
@@ -15,9 +15,11 @@ export function RoomGallery({ images, alt }: Props) {
 
   if (images.length === 0) {
     return (
-      <div className="bg-surface text-sub flex aspect-[16/10] items-center justify-center rounded-2xl">
-        <Icon name="building" size={48} />
-      </div>
+      <div
+        className="bg-surface aspect-[16/10] rounded-2xl"
+        role="img"
+        aria-label={`${alt} 사진 없음`}
+      />
     );
   }
 

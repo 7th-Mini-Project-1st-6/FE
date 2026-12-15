@@ -41,7 +41,7 @@ function generateRooms(): RoomSummary[] {
             equipment,
             rating: Math.round((3.8 + rand() * 1.2) * 10) / 10,
             reviewCount: Math.floor(rand() * 180),
-            imageUrl: `/mock/room-${(rooms.length % 5) + 1}.svg`,
+            imageUrl: null,
           });
         }
       }
@@ -51,8 +51,6 @@ function generateRooms(): RoomSummary[] {
 }
 
 export const mockRooms: RoomSummary[] = generateRooms();
-
-const MOCK_IMAGE_COUNT = 5;
 
 const DESCRIPTIONS = [
   "역에서 가까워 외부 손님과 미팅하기 좋은 회의실이에요. 창이 넓어 낮에는 자연광이 잘 들어와요.",
@@ -72,10 +70,8 @@ export function mockRoomDetail(room: RoomSummary): RoomDetail {
   const h = hashString(room.id);
   return {
     ...room,
-    images: Array.from(
-      { length: MOCK_IMAGE_COUNT },
-      (_, i) => `/mock/room-${((h + i) % MOCK_IMAGE_COUNT) + 1}.svg`,
-    ),
+    // 사진은 관리자가 올린다. 목업에는 사진이 없어 자리 표시로 보인다
+    images: [],
     description: DESCRIPTIONS[h % DESCRIPTIONS.length],
     openTime: "08:00",
     closeTime: "22:00",
