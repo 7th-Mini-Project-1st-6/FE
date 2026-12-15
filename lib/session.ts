@@ -1,4 +1,3 @@
-// src/lib/session.ts
 import crypto from "crypto";
 import { cookies } from "next/headers";
 

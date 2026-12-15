@@ -1,4 +1,3 @@
-// src/app/api/auth/login/route.ts
 import { NextResponse } from "next/server";
 import { verifyUserCredentials } from "@/lib/users";
 import { setSessionCookie } from "@/lib/session";

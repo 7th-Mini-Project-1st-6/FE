@@ -1,6 +1,5 @@
-// src/app/api/auth/register/route.ts
 import { NextResponse } from "next/server";
-import { createUser } from "@/lib/users";
+import { createUser, validateEmailAddress } from "@/lib/users";
 import { setSessionCookie } from "@/lib/session";
 
 export async function POST(req: Request) {
@@ -9,7 +8,7 @@ export async function POST(req: Request) {
     const username = String(body.username ?? "").trim();
     const password = String(body.password ?? "");
     const name = String(body.name ?? "").trim();
-    const email = String(body.email ?? "").trim();
+    const email = String(body.email ?? "").trim().toLowerCase();
 
     if (username.length < 4) {
       return NextResponse.json(
@@ -29,9 +28,11 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    if (!email.includes("@")) {
+
+    const emailCheck = validateEmailAddress(email);
+    if (!emailCheck.valid) {
       return NextResponse.json(
-        { error: "올바른 이메일 주소를 입력해 주세요." },
+        { error: emailCheck.error },
         { status: 400 }
       );
     }
