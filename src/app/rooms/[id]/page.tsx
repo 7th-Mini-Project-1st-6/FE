@@ -1,18 +1,29 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { PageContainer } from "@/components/layout";
-import { EmptyState } from "@/components/ui";
+import { RoomDetailSkeleton, RoomDetailView } from "@/features/rooms";
+import { getRoomDetail } from "@/features/rooms/server/room-repository";
 
-export const metadata: Metadata = { title: "공간 상세" };
+export async function generateMetadata({ params }: PageProps<"/rooms/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const room = await getRoomDetail(id);
+  return { title: room ? `${room.branchName} ${room.name}` : "공간을 찾을 수 없어요" };
+}
 
-// TODO: 담당자가 구현. PageContainer 안에 본문만 그리면 헤더·메뉴는 자동으로 붙는다.
-export default function Page() {
+async function RoomDetailContent({ params }: { params: PageProps<"/rooms/[id]">["params"] }) {
+  const { id } = await params;
+  const room = await getRoomDetail(id);
+  if (!room) notFound();
+  return <RoomDetailView room={room} />;
+}
+
+export default function RoomDetailPage({ params }: PageProps<"/rooms/[id]">) {
   return (
-    <PageContainer title="공간 상세" width="narrow">
-      <EmptyState
-        icon="building"
-        title="준비 중인 화면이에요"
-        description="장소 안내 · 이용 후기 · AI 문의 탭과 예약하기가 들어갈 자리예요."
-      />
+    <PageContainer>
+      <Suspense fallback={<RoomDetailSkeleton />}>
+        <RoomDetailContent params={params} />
+      </Suspense>
     </PageContainer>
   );
 }

@@ -44,3 +44,37 @@ export type RoomListResponse = {
   /** 무작위 순서 고정용. 다음 페이지 요청에 그대로 넘긴다 */
   seed: number;
 };
+
+/**
+ * 공간 상세. 관리자가 등록한 정보를 그대로 보여준다.
+ * TODO(백엔드): 항목이 확정되면 이 타입을 API 응답에 맞춘다.
+ */
+export type RoomDetail = RoomSummary & {
+  /** 공간 사진 URL. 첫 장이 대표 사진 */
+  images: string[];
+  description: string;
+  /** 운영 시간 HH:mm */
+  openTime: string;
+  closeTime: string;
+  /** 관리자가 등록한 이용 수칙. 없으면 null */
+  rules: string[] | null;
+  /** 관리자가 등록한 환불 규정. 없으면 null */
+  refundPolicy: string | null;
+};
+
+export type RoomReview = {
+  id: string;
+  nickname: string;
+  /** 1~5 */
+  rating: number;
+  content: string;
+  /** 이용일 YYYY-MM-DD */
+  usedAt: string;
+};
+
+export type RoomReviewListResponse = {
+  items: RoomReview[];
+  nextCursor: string | null;
+  total: number;
+  averageRating: number;
+};

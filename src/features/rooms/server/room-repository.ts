@@ -1,8 +1,14 @@
 import "server-only";
-import { mockRooms } from "@/mocks/rooms";
+import { mockRoomDetail, mockRoomReviews, mockRooms } from "@/mocks/rooms";
 import { hashString, shuffle } from "@/lib/random";
 import { CLOSE_HOUR, OPEN_HOUR, PAGE_SIZE, SLOT_MINUTES } from "../constants";
-import type { RoomFilters, RoomListResponse, RoomSummary } from "../types";
+import type {
+  RoomDetail,
+  RoomFilters,
+  RoomListResponse,
+  RoomReviewListResponse,
+  RoomSummary,
+} from "../types";
 
 /**
  * 회의실 조회 (서버 전용).
@@ -76,5 +82,32 @@ export async function searchRooms(
     nextCursor: next < filtered.length ? String(next) : null,
     total: filtered.length,
     seed,
+  };
+}
+
+/** 공간 상세. 없는 id면 null */
+export async function getRoomDetail(id: string): Promise<RoomDetail | null> {
+  const room = mockRooms.find((r) => r.id === id);
+  return room ? mockRoomDetail(room) : null;
+}
+
+const REVIEW_PAGE_SIZE = 5;
+
+/** 공간 후기 (최신 이용일 순). 없는 id면 null */
+export async function getRoomReviews(
+  id: string,
+  cursor: string | null,
+): Promise<RoomReviewListResponse | null> {
+  const room = mockRooms.find((r) => r.id === id);
+  if (!room) return null;
+  const all = mockRoomReviews(room);
+  const offset = Math.max(0, Number(cursor) || 0);
+  const next = offset + REVIEW_PAGE_SIZE;
+  const average = all.length ? all.reduce((sum, r) => sum + r.rating, 0) / all.length : 0;
+  return {
+    items: all.slice(offset, next),
+    nextCursor: next < all.length ? String(next) : null,
+    total: all.length,
+    averageRating: Math.round(average * 10) / 10,
   };
 }
