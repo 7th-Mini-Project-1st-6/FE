@@ -64,7 +64,7 @@ export function RoomFeed() {
       {status === "success" && rooms.length === 0 && (
         <EmptyState
           title="조건에 맞는 회의실이 없어요"
-          description="지역을 넓히거나 날짜·인원·장비 조건을 바꿔 보세요."
+          description="지역을 넓히거나 날짜·인원 조건을 바꿔 보세요."
           action={
             filtered && (
               <Button variant="secondary" onClick={resetFilters}>
