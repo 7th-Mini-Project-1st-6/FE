@@ -90,8 +90,8 @@ export function ReservationCard({ reservation: r, onCancel, onReview }: Props) {
 
       {r.status === "COMPLETED" && (
         <div className="mt-4 flex justify-end">
-          <Button variant="secondary" size="sm" onClick={() => onReview(r)}>
-            후기 쓰기
+          <Button variant="secondary" size="sm" disabled={r.reviewed} onClick={() => onReview(r)}>
+            {r.reviewed ? "후기 작성 완료" : "후기 쓰기"}
           </Button>
         </div>
       )}

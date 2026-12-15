@@ -32,6 +32,11 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
     <dialog
       ref={ref}
       onClose={onClose}
+      onCancel={(e) => {
+        // ESC도 부모의 onClose로 넘긴다. 닫을지는 부모가 정한다 (작성 중 확인 등)
+        e.preventDefault();
+        onClose();
+      }}
       onClick={(e) => {
         // 바깥(backdrop) 클릭 시 닫기
         if (e.target === e.currentTarget) onClose();

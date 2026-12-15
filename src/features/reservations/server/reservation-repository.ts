@@ -1,5 +1,7 @@
 import "server-only";
+import { getMe } from "@/features/member/server/member-repository";
 import { EQUIPMENT } from "@/features/rooms/constants";
+import { addWrittenReview } from "@/features/rooms/server/written-reviews";
 import { addDays, toDateString } from "@/lib/date";
 import { hashString } from "@/lib/random";
 import { mockRooms } from "@/mocks/rooms";
@@ -9,6 +11,7 @@ import type {
   ReservationListResponse,
   ReservationStatus,
   ReservationTab,
+  ReviewInput,
 } from "../types";
 
 /**
@@ -72,6 +75,8 @@ function seed(): Reservation[] {
       status: p.status,
       canceledAt: canceled ? new Date(`${addDays(date, -3)}T12:00:00`).toISOString() : null,
       refundAmount: canceled ? (i % 2 ? totalPrice : 0) : null,
+      // 오래된 이용 완료 예약 몇 개는 이미 후기를 쓴 상태로 둔다
+      reviewed: p.status === "COMPLETED" && p.day <= -15 && i % 2 === 0,
     };
   });
 }
@@ -122,5 +127,27 @@ export async function cancelMyReservation(id: string): Promise<CancelResult | nu
   r.status = "CANCELED";
   r.canceledAt = new Date().toISOString();
   r.refundAmount = info.refund;
+  return { ok: true, reservation: r };
+}
+
+export type ReviewResult = { ok: true; reservation: Reservation } | { ok: false; message: string };
+
+/** 이용 완료한 예약에 후기를 남긴다. 예약 하나에 한 번만 */
+export async function writeReview(id: string, input: ReviewInput): Promise<ReviewResult | null> {
+  const r = all().find((x) => x.id === id);
+  if (!r) return null;
+  if (r.status !== "COMPLETED") {
+    return { ok: false, message: "이용을 마친 예약에만 후기를 쓸 수 있어요." };
+  }
+  if (r.reviewed) return { ok: false, message: "이미 후기를 쓴 예약이에요." };
+  const me = await getMe();
+  addWrittenReview(r.room.id, {
+    id: `${r.id}-review`,
+    nickname: me?.nickname ?? "회원",
+    rating: input.rating,
+    content: input.content.trim(),
+    usedAt: r.date,
+  });
+  r.reviewed = true;
   return { ok: true, reservation: r };
 }

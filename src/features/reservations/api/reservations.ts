@@ -1,4 +1,4 @@
-import type { Reservation, ReservationListResponse, ReservationTab } from "../types";
+import type { Reservation, ReservationListResponse, ReservationTab, ReviewInput } from "../types";
 
 async function readError(res: Response) {
   const body = await res.json().catch(() => null);
@@ -19,6 +19,16 @@ export async function fetchMyReservations(
 export async function cancelReservation(id: string): Promise<Reservation> {
   const res = await fetch(`/api/me/reservations/${encodeURIComponent(id)}/cancel`, {
     method: "POST",
+  });
+  if (!res.ok) throw await readError(res);
+  return res.json();
+}
+
+export async function submitReview(id: string, input: ReviewInput): Promise<Reservation> {
+  const res = await fetch(`/api/me/reservations/${encodeURIComponent(id)}/review`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
   });
   if (!res.ok) throw await readError(res);
   return res.json();

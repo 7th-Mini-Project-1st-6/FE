@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Button, EmptyState, Modal, Skeleton } from "@/components/ui";
+import { Button, EmptyState, Skeleton } from "@/components/ui";
 import { useCurrentUser } from "@/features/member/hooks/useCurrentUser";
 import { isSuspended } from "@/features/member/types";
 import { cn } from "@/lib/cn";
@@ -16,6 +16,7 @@ import {
 } from "../types";
 import { CancelReservationModal } from "./CancelReservationModal";
 import { ReservationCard } from "./ReservationCard";
+import { ReviewModal } from "./ReviewModal";
 
 const EMPTY: Record<ReservationTab, string> = {
   upcoming: "이용 예정인 예약이 없어요",
@@ -35,7 +36,7 @@ export function ReservationsView() {
   const tab: ReservationTab = isReservationTab(tabParam) ? tabParam : "upcoming";
   const { data: user } = useCurrentUser();
   const [canceling, setCanceling] = useState<Reservation | null>(null);
-  const [reviewing, setReviewing] = useState(false);
+  const [reviewing, setReviewing] = useState<Reservation | null>(null);
 
   const { data, status, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useMyReservations(tab);
@@ -126,7 +127,7 @@ export function ReservationsView() {
                 key={r.id}
                 reservation={r}
                 onCancel={setCanceling}
-                onReview={() => setReviewing(true)}
+                onReview={setReviewing}
               />
             ))}
             {hasNextPage && (
@@ -147,13 +148,11 @@ export function ReservationsView() {
         <CancelReservationModal reservation={canceling} onClose={() => setCanceling(null)} />
       )}
       {reviewing && (
-        <Modal open onClose={() => setReviewing(false)} title="후기 쓰기">
-          <EmptyState
-            icon="star"
-            title="준비 중이에요"
-            description="이용한 공간의 후기를 남길 수 있게 될 예정이에요."
-          />
-        </Modal>
+        <ReviewModal
+          key={reviewing.id}
+          reservation={reviewing}
+          onClose={() => setReviewing(null)}
+        />
       )}
     </div>
   );

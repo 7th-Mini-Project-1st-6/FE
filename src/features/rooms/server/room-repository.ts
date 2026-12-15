@@ -1,5 +1,6 @@
 import "server-only";
 import { mockRoomDetail, mockRoomReviews, mockRooms } from "@/mocks/rooms";
+import { listWrittenReviews } from "./written-reviews";
 import { hashString, shuffle } from "@/lib/random";
 import {
   CLOSE_HOUR,
@@ -96,7 +97,10 @@ export async function searchRooms(
 /** 공간 상세. 없는 id면 null */
 export async function getRoomDetail(id: string): Promise<RoomDetail | null> {
   const room = mockRooms.find((r) => r.id === id);
-  return room ? mockRoomDetail(room) : null;
+  if (!room) return null;
+  const detail = mockRoomDetail(room);
+  // 회원이 새로 쓴 후기 수도 더한다
+  return { ...detail, reviewCount: detail.reviewCount + listWrittenReviews(id).length };
 }
 
 const REVIEW_PAGE_SIZE = 5;
@@ -108,7 +112,8 @@ export async function getRoomReviews(
 ): Promise<RoomReviewListResponse | null> {
   const room = mockRooms.find((r) => r.id === id);
   if (!room) return null;
-  const all = mockRoomReviews(room);
+  // 회원이 새로 쓴 후기를 맨 위에 둔다
+  const all = [...listWrittenReviews(room.id), ...mockRoomReviews(room)];
   const offset = Math.max(0, Number(cursor) || 0);
   const next = offset + REVIEW_PAGE_SIZE;
   const average = all.length ? all.reduce((sum, r) => sum + r.rating, 0) / all.length : 0;
