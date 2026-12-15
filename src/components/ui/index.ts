@@ -1,3 +1,4 @@
+export { Avatar } from "./Avatar";
 export { Button, type ButtonProps } from "./Button";
 export { Chip } from "./Chip";
 export { EmptyState } from "./EmptyState";

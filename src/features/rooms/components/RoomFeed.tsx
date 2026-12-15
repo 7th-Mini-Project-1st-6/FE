@@ -22,7 +22,7 @@ function SkeletonGrid({ count }: { count: number }) {
 /** 메인 회의실 목록: 필터·검색 결과 또는 (아무 조건 없으면) 무작위 목록을 무한 스크롤 */
 export function RoomFeed() {
   const { filters, resetFilters } = useRoomFilters();
-  const user = useCurrentUser();
+  const { data: user } = useCurrentUser();
   const { data, status, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useRoomFeed(filters);
 
