@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui";
 import { BOOKING_RULES, REFUND_RULES } from "@/lib/policy";
-import { EQUIPMENT_LABEL } from "../../constants";
+import { EQUIPMENT_LABEL, EQUIPMENT_PRICE } from "../../constants";
 import type { RoomDetail } from "../../types";
 
 function InfoSection({ title, children }: { title: string; children: ReactNode }) {
@@ -28,7 +28,7 @@ function RuleList({ rules }: { rules: string[] }) {
 }
 
 /**
- * 장소 안내 탭: 공간 소개 · 기본 정보 · 구비 시설 · 이용 수칙 · 예약 · 환불 규정 · 위치
+ * 장소 안내 탭: 공간 소개 · 기본 정보 · 대여 가능 장비 · 이용 수칙 · 예약 · 환불 규정 · 위치
  * 이용 수칙은 공간 관리자가 등록하고, 예약 · 환불 규정은 서비스 운영 정책(lib/policy)을 보여준다.
  */
 export function RoomInfoTab({ room }: { room: RoomDetail }) {
@@ -53,7 +53,7 @@ export function RoomInfoTab({ room }: { room: RoomDetail }) {
         </dl>
       </InfoSection>
 
-      <InfoSection title="구비 시설 · 대여 장비">
+      <InfoSection title="대여 가능 장비">
         {room.equipment.length > 0 ? (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {room.equipment.map((id) => (
@@ -62,12 +62,15 @@ export function RoomInfoTab({ room }: { room: RoomDetail }) {
                 className="bg-surface flex items-center gap-2 rounded-xl px-3 py-3 text-sm"
               >
                 <Icon name="device" size={18} className="text-accent" />
-                {EQUIPMENT_LABEL[id]}
+                <span className="flex-1">{EQUIPMENT_LABEL[id]}</span>
+                <span className="text-sub text-xs">
+                  {EQUIPMENT_PRICE[id].toLocaleString()}원/시간
+                </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sub text-sm">등록된 시설이 없어요.</p>
+          <p className="text-sub text-sm">이 공간에서 빌릴 수 있는 장비가 없어요.</p>
         )}
       </InfoSection>
 

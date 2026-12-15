@@ -1,6 +1,6 @@
 /**
- * BASIC: 일반 회원. 필요할 때마다 단기(시간 단위) 예약
- * PRO: 입주 회원. 한 달 이상 월 단위로 예약해 계속 사용
+ * BASIC: 일반 회원. 이용하는 공간 · 장비 요금을 결제한다
+ * PRO: 입주 회원. 1인 좌석은 무료, 그 밖의 공간 · 공용 장비는 결제한다 (운영 정책 2장)
  */
 export type MemberGrade = "BASIC" | "PRO";
 
@@ -26,7 +26,6 @@ export type CurrentUser = {
   nickname: string;
   profileImageUrl: string | null;
   grade: MemberGrade;
-  creditBalance: number;
   noShowCount: number;
   /** 이용 정지 만료일(ISO). 정지 상태가 아니면 null */
   suspendedUntil: string | null;

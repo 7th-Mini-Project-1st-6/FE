@@ -19,8 +19,8 @@ export function PayFooter({
         <span>
           <strong className="text-xl font-bold tabular-nums">
             {total === null ? "-" : total.toLocaleString()}
-          </strong>{" "}
-          크레딧
+          </strong>
+          원
         </span>
       </div>
       <Button size="lg" block disabled={disabled} onClick={onPay}>

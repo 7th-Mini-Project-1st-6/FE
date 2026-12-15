@@ -7,7 +7,6 @@ export const mockUser: CurrentUser = {
   nickname: "회의왕",
   profileImageUrl: null,
   grade: "BASIC",
-  creditBalance: 1200,
   noShowCount: 1,
   suspendedUntil: null,
 };

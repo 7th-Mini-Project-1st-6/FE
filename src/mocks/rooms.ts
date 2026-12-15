@@ -24,7 +24,7 @@ function generateRooms(): RoomSummary[] {
         const roomCount = 2 + Math.floor(rand() * 3);
         for (let r = 0; r < roomCount; r++) {
           const capacity = [4, 6, 8, 10, 12, 20][Math.floor(rand() * 6)];
-          const creditPerHour = Math.round((capacity * 12 + rand() * 40) / 10) * 10;
+          const pricePerHour = Math.round((capacity * 2500 + rand() * 8000) / 1000) * 1000;
           const equipment = EQUIPMENT.filter(() => rand() < 0.55).map((e) => e.id as EquipmentId);
           rooms.push({
             id: `${area.id}-${b}-${r}`,
@@ -36,8 +36,7 @@ function generateRooms(): RoomSummary[] {
             address: `${group.label} ${area.label.split("/")[0]} ${10 + Math.floor(rand() * 300)}`,
             floor: 2 + Math.floor(rand() * 15),
             capacity,
-            creditPerHour,
-            creditPerMonth: creditPerHour * 120,
+            pricePerHour,
             equipment,
             rating: Math.round((3.8 + rand() * 1.2) * 10) / 10,
             reviewCount: Math.floor(rand() * 180),

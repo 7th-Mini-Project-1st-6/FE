@@ -15,18 +15,6 @@ export function addDays(value: string, days: number) {
   return toDateString(d);
 }
 
-/** 시작일부터 n개월 이용할 때 마지막 날 (예: 12/15 + 1개월 → 1/14) */
-export function monthlyEndDate(start: string, months: number) {
-  const d = parseDate(start);
-  const day = d.getDate();
-  d.setDate(1);
-  d.setMonth(d.getMonth() + months);
-  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-  d.setDate(Math.min(day, lastDay));
-  d.setDate(d.getDate() - 1);
-  return toDateString(d);
-}
-
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 /** "2026년 12월 20일 (일)" */

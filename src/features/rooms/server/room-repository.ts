@@ -1,7 +1,14 @@
 import "server-only";
 import { mockRoomDetail, mockRoomReviews, mockRooms } from "@/mocks/rooms";
 import { hashString, shuffle } from "@/lib/random";
-import { CLOSE_HOUR, OPEN_HOUR, PAGE_SIZE, SLOT_MINUTES, TIME_OPTIONS } from "../constants";
+import {
+  CLOSE_HOUR,
+  EQUIPMENT,
+  OPEN_HOUR,
+  PAGE_SIZE,
+  SLOT_MINUTES,
+  TIME_OPTIONS,
+} from "../constants";
 import type {
   RoomAvailability,
   RoomDetail,
@@ -59,7 +66,6 @@ function matches(room: RoomSummary, filters: RoomFilters) {
     if (!ok) return false;
   }
   if (filters.people && room.capacity < filters.people) return false;
-  if (!filters.equipment.every((e) => room.equipment.includes(e))) return false;
   if (!matchesKeyword(room, filters.q)) return false;
   return isAvailable(room, filters);
 }
@@ -121,12 +127,24 @@ export async function getRoomAvailability(
   id: string,
   date: string,
 ): Promise<RoomAvailability | null> {
-  if (!mockRooms.some((r) => r.id === id)) return null;
+  const room = mockRooms.find((r) => r.id === id);
+  if (!room) return null;
+  const slots = TIME_OPTIONS.slice(0, SLOTS_PER_DAY);
   return {
     date,
-    slots: TIME_OPTIONS.slice(0, SLOTS_PER_DAY).map((start, slot) => ({
-      start,
-      available: !isBooked(id, date, slot),
-    })),
+    slots: slots.map((start, slot) => ({ start, available: !isBooked(id, date, slot) })),
+    // 목업 재고: 지점 보유 2~3대, 칸마다 일부는 다른 예약이 빌려 간 것으로 본다
+    equipment: EQUIPMENT.filter((e) => room.equipment.includes(e.id)).map((e) => {
+      const total = 2 + (hashString(`${room.branchName}|${e.id}`) % 2);
+      return {
+        id: e.id,
+        label: e.label,
+        pricePerHour: e.pricePerHour,
+        remaining: slots.map((_, slot) => {
+          const r = hashString(`${room.branchName}|${e.id}|${date}|${slot}`) % 8;
+          return r === 0 ? 0 : r === 1 ? total - 1 : total;
+        }),
+      };
+    }),
   };
 }

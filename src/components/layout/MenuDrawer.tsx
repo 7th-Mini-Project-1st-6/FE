@@ -10,7 +10,6 @@ import { isSuspended } from "@/features/member/types";
 const MENU: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/mypage/profile", label: "내 프로필", icon: "user" },
   { href: "/mypage/reservations", label: "예약 현황", icon: "ticket" },
-  { href: "/mypage/credits", label: "크레딧 관리", icon: "coin" },
 ];
 
 type MenuDrawerProps = {
@@ -56,12 +55,6 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
                 <p className="text-base font-bold">{user.nickname}</p>
                 <GradeBadge grade={user.grade} className="mt-1" />
               </div>
-            </div>
-            <div className="bg-surface mt-4 flex items-center justify-between rounded-xl px-4 py-3">
-              <span className="text-sub text-sm">보유 크레딧</span>
-              <span className="text-base font-bold tabular-nums">
-                {user.creditBalance.toLocaleString()} C
-              </span>
             </div>
             {isSuspended(user) && (
               <p className="text-danger mt-3 text-sm font-semibold">

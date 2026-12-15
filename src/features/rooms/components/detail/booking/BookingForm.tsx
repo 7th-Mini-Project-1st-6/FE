@@ -6,26 +6,27 @@ import { Calendar, Stepper } from "@/components/ui";
 import { addMinutes, formatDuration, formatLongDate } from "@/lib/date";
 import { MAX_BOOKING_HOURS } from "@/lib/policy";
 import { fetchRoomAvailability } from "../../../api/fetchRoomAvailability";
-import { SLOT_MINUTES, TIME_OPTIONS } from "../../../constants";
+import { SLOT_MINUTES, TIME_OPTIONS, type EquipmentId } from "../../../constants";
 import { bookableDateRange, MAX_BOOKING_SLOTS } from "../../../lib/filters";
 import type { RoomDetail, RoomFilters } from "../../../types";
+import { EquipmentPicker, type EquipmentOption } from "./EquipmentPicker";
 import { FormField } from "./FormField";
 import { PayFooter } from "./PayFooter";
 import { TimeSlotPicker } from "./TimeSlotPicker";
 import type { BookingSummary } from "./types";
 
 type Props = {
-  room: Pick<RoomDetail, "id" | "capacity" | "creditPerHour">;
+  room: Pick<RoomDetail, "id" | "capacity" | "pricePerHour">;
   /** 메인에서 고른 조건 (날짜 · 시간 · 인원) */
   initial: Pick<RoomFilters, "date" | "start" | "end" | "people">;
   onPay: (summary: BookingSummary) => void;
 };
 
 /**
- * 시간 단위 예약: 날짜 → 시간(30분 칸) → 인원
- * 정책: 오늘부터 14일 뒤까지, 30분 단위, 1회 최대 5시간
+ * 예약: 날짜 → 시간(30분 칸) → 인원 → 공용 장비(선택) → 결제
+ * 정책: 오늘부터 14일 뒤까지, 30분 단위, 1회 최대 5시간. 장비는 회의실과 같은 시간만큼 빌린다
  */
-export function HourlyBookingForm({ room, initial, onPay }: Props) {
+export function BookingForm({ room, initial, onPay }: Props) {
   const { min: today, max: maxDate } = bookableDateRange();
   // 메인 필터 값은 parseFilters에서 이미 정책 범위로 걸러져 있다
   const initialDate = initial.date;
@@ -41,6 +42,7 @@ export function HourlyBookingForm({ room, initial, onPay }: Props) {
     return i >= 0 ? i : null;
   });
   const [notice, setNotice] = useState<string | null>(null);
+  const [quantities, setQuantities] = useState<Partial<Record<EquipmentId, number>>>({});
   const [people, setPeople] = useState(Math.min(initial.people ?? 1, room.capacity));
 
   const availability = useQuery({
@@ -109,6 +111,29 @@ export function HourlyBookingForm({ room, initial, onPay }: Props) {
   const end = rangeValid ? addMinutes(TIME_OPTIONS[endIndex!], SLOT_MINUTES) : null;
   const ready = !!date && rangeValid && people >= 1;
 
+  // 장비는 고른 시간 내내 남아 있어야 빌릴 수 있다 → 칸별 남은 수량의 최솟값
+  const equipmentOptions: EquipmentOption[] | null =
+    rangeValid && availability.data
+      ? availability.data.equipment.map((e) => ({
+          id: e.id,
+          label: e.label,
+          pricePerHour: e.pricePerHour,
+          available: Math.min(...e.remaining.slice(startIndex!, endIndex! + 1)),
+        }))
+      : null;
+  const rentals = (equipmentOptions ?? [])
+    .map((e) => ({ ...e, quantity: Math.min(quantities[e.id] ?? 0, e.available) }))
+    .filter((e) => e.quantity > 0)
+    .map((e) => ({
+      id: e.id,
+      label: e.label,
+      quantity: e.quantity,
+      price: e.pricePerHour * e.quantity * hours,
+    }));
+  const roomPrice = room.pricePerHour * hours;
+  const equipmentPrice = rentals.reduce((sum, e) => sum + e.price, 0);
+  const totalPrice = roomPrice + equipmentPrice;
+
   const hint = !date ? "날짜를 골라 주세요." : !rangeValid ? "이용 시간을 골라 주세요." : null;
 
   return (
@@ -157,20 +182,33 @@ export function HourlyBookingForm({ room, initial, onPay }: Props) {
         </div>
       </FormField>
 
+      <FormField
+        title="공용 장비 대여 (선택)"
+        value={rentals.length ? `${equipmentPrice.toLocaleString()}원` : undefined}
+      >
+        <EquipmentPicker
+          options={equipmentOptions}
+          quantities={quantities}
+          onChange={(id, q) => setQuantities((prev) => ({ ...prev, [id]: q }))}
+        />
+      </FormField>
+
       <PayFooter
-        total={ready ? room.creditPerHour * hours : null}
+        total={ready ? totalPrice : null}
         disabled={!ready}
         hint={hint}
         onPay={() =>
           ready &&
           onPay({
-            type: "hourly",
             date: date!,
             start: start!,
             end: end!,
             hours,
             people,
-            totalCredit: room.creditPerHour * hours,
+            equipment: rentals,
+            roomPrice,
+            equipmentPrice,
+            totalPrice,
           })
         }
       />

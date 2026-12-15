@@ -12,11 +12,9 @@ export type RoomSummary = {
   address: string;
   floor: number;
   capacity: number;
-  /** 일반 회원 단기 예약 가격 (시간당) */
-  creditPerHour: number;
-  /** 입주 회원 월 단위 예약 가격 (한 달) */
-  creditPerMonth: number;
-  /** 기본 구비 시설·대여 가능 장비 */
+  /** 시간당 이용 요금 (원) */
+  pricePerHour: number;
+  /** 이 공간과 함께 빌릴 수 있는 공용 장비 */
   equipment: EquipmentId[];
   rating: number;
   reviewCount: number;
@@ -34,7 +32,6 @@ export type RoomFilters = {
   start: string | null;
   end: string | null;
   people: number | null;
-  equipment: EquipmentId[];
 };
 
 export type RoomListResponse = {
@@ -84,5 +81,12 @@ export type RoomAvailability = {
     /** 칸 시작 시각 HH:mm */
     start: string;
     available: boolean;
+  }>;
+  /** 이 공간과 함께 빌릴 수 있는 공용 장비와 칸별 남은 수량 (slots와 같은 순서) */
+  equipment: Array<{
+    id: EquipmentId;
+    label: string;
+    pricePerHour: number;
+    remaining: number[];
   }>;
 };

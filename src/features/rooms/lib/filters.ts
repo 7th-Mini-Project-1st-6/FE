@@ -1,12 +1,6 @@
 import { addDays, isValidDateString, parseDate, toDateString } from "@/lib/date";
 import { BOOKING_WINDOW_DAYS, MAX_BOOKING_HOURS } from "@/lib/policy";
-import {
-  findRegionLabel,
-  isEquipmentId,
-  MAX_PEOPLE,
-  SLOT_MINUTES,
-  TIME_OPTIONS,
-} from "../constants";
+import { findRegionLabel, MAX_PEOPLE, SLOT_MINUTES, TIME_OPTIONS } from "../constants";
 import type { RoomFilters } from "../types";
 
 type ParamsLike = { get(name: string): string | null };
@@ -27,7 +21,6 @@ export const EMPTY_FILTERS: RoomFilters = {
   start: null,
   end: null,
   people: null,
-  equipment: [],
 };
 
 function list(value: string | null) {
@@ -58,7 +51,6 @@ export function parseFilters(params: ParamsLike): RoomFilters {
     start: validTime ? start : null,
     end: validTime ? end : null,
     people: Number.isInteger(people) && people >= 1 && people <= MAX_PEOPLE ? people : null,
-    equipment: list(params.get("equipment")).filter(isEquipmentId),
   };
 }
 
@@ -73,7 +65,6 @@ export function toSearchParams(filters: RoomFilters): URLSearchParams {
     params.set("end", filters.end);
   }
   if (filters.people) params.set("people", String(filters.people));
-  if (filters.equipment.length) params.set("equipment", filters.equipment.join(","));
   return params;
 }
 

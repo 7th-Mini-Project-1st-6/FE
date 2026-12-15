@@ -4,7 +4,7 @@ import { searchRooms } from "@/features/rooms/server/room-repository";
 
 /**
  * GET /api/rooms
- * 쿼리: q, region, date, start, end, people, equipment (메인 URL과 같음) + cursor, seed
+ * 쿼리: q, region, date, start, end, people (메인 URL과 같음) + cursor, seed
  */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
