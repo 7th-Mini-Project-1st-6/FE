@@ -74,7 +74,8 @@ export async function searchRooms(
   filters: RoomFilters,
   options: { cursor: string | null; seed: number | null },
 ): Promise<RoomListResponse> {
-  const seed = options.seed ?? Math.floor(Math.random() * 2 ** 31);
+  // 0은 "seed 없음"과 헷갈리지 않게 1 이상으로 만든다
+  const seed = options.seed ?? 1 + Math.floor(Math.random() * (2 ** 31 - 1));
   const offset = Math.max(0, Number(options.cursor) || 0);
 
   const filtered = shuffle(

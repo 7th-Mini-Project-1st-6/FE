@@ -23,12 +23,12 @@ export function RoomDetailView({ room }: { room: RoomDetail }) {
           </div>
         </div>
         <div>
-          <div className="sticky top-24">
-            <BookingPanel room={room} variant="card" />
+          {/* 모바일에서는 sticky를 빼야 하단 바(fixed)가 탭 위로 올라온다 */}
+          <div className="lg:sticky lg:top-24">
+            <BookingPanel room={room} />
           </div>
         </div>
       </div>
-      <BookingPanel room={room} variant="bar" />
     </div>
   );
 }

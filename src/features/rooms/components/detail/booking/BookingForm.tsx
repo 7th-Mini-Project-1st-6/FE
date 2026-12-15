@@ -136,6 +136,32 @@ export function BookingForm({ room, initial, onPay }: Props) {
 
   const hint = !date ? "날짜를 골라 주세요." : !rangeValid ? "이용 시간을 골라 주세요." : null;
 
+  /** 화면을 오래 열어 둔 사이 시작 시각이 지났을 수 있어 결제 직전에 다시 확인한다 */
+  function pay() {
+    if (!ready) return;
+    const current = new Date();
+    const { min: todayNow } = bookableDateRange(current);
+    const nowTime = `${String(current.getHours()).padStart(2, "0")}:${String(current.getMinutes()).padStart(2, "0")}`;
+    if (date! < todayNow || (date === todayNow && start! < nowTime)) {
+      setStartIndex(null);
+      setEndIndex(null);
+      if (date! < todayNow) setDate(null);
+      setNotice("고른 시간이 이미 지났어요. 다시 골라 주세요.");
+      return;
+    }
+    onPay({
+      date: date!,
+      start: start!,
+      end: end!,
+      hours,
+      people,
+      equipment: rentals,
+      roomPrice,
+      equipmentPrice,
+      totalPrice,
+    });
+  }
+
   return (
     <div>
       <FormField title="날짜" value={date ? formatLongDate(date) : undefined}>
@@ -193,25 +219,7 @@ export function BookingForm({ room, initial, onPay }: Props) {
         />
       </FormField>
 
-      <PayFooter
-        total={ready ? totalPrice : null}
-        disabled={!ready}
-        hint={hint}
-        onPay={() =>
-          ready &&
-          onPay({
-            date: date!,
-            start: start!,
-            end: end!,
-            hours,
-            people,
-            equipment: rentals,
-            roomPrice,
-            equipmentPrice,
-            totalPrice,
-          })
-        }
-      />
+      <PayFooter total={ready ? totalPrice : null} disabled={!ready} hint={hint} onPay={pay} />
     </div>
   );
 }

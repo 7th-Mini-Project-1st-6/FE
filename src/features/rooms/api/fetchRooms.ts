@@ -7,7 +7,7 @@ export async function fetchRooms(
 ): Promise<RoomListResponse> {
   const params = toSearchParams(filters);
   if (page.cursor) params.set("cursor", page.cursor);
-  if (page.seed) params.set("seed", String(page.seed));
+  if (page.seed !== null) params.set("seed", String(page.seed));
 
   const res = await fetch(`/api/rooms?${params}`);
   if (!res.ok) throw new Error(`회의실 목록을 불러오지 못했어요 (${res.status})`);
