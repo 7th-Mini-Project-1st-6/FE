@@ -1,8 +1,9 @@
 import "server-only";
 import { mockRoomDetail, mockRoomReviews, mockRooms } from "@/mocks/rooms";
 import { hashString, shuffle } from "@/lib/random";
-import { CLOSE_HOUR, OPEN_HOUR, PAGE_SIZE, SLOT_MINUTES } from "../constants";
+import { CLOSE_HOUR, OPEN_HOUR, PAGE_SIZE, SLOT_MINUTES, TIME_OPTIONS } from "../constants";
 import type {
+  RoomAvailability,
   RoomDetail,
   RoomFilters,
   RoomListResponse,
@@ -109,5 +110,23 @@ export async function getRoomReviews(
     nextCursor: next < all.length ? String(next) : null,
     total: all.length,
     averageRating: Math.round(average * 10) / 10,
+  };
+}
+
+/**
+ * 하루 예약 가능 시간표 (30분 칸). 없는 id면 null
+ * 지난 시각 막기는 사용자 시간대 기준이라 화면에서 처리한다.
+ */
+export async function getRoomAvailability(
+  id: string,
+  date: string,
+): Promise<RoomAvailability | null> {
+  if (!mockRooms.some((r) => r.id === id)) return null;
+  return {
+    date,
+    slots: TIME_OPTIONS.slice(0, SLOTS_PER_DAY).map((start, slot) => ({
+      start,
+      available: !isBooked(id, date, slot),
+    })),
   };
 }

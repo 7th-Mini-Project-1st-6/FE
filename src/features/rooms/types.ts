@@ -78,3 +78,13 @@ export type RoomReviewListResponse = {
   total: number;
   averageRating: number;
 };
+
+/** 하루 예약 가능 시간표. 30분 단위 칸 */
+export type RoomAvailability = {
+  date: string;
+  slots: Array<{
+    /** 칸 시작 시각 HH:mm */
+    start: string;
+    available: boolean;
+  }>;
+};
