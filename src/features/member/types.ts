@@ -15,9 +15,8 @@ export function isMemberGrade(value: unknown): value is MemberGrade {
   return value === "BASIC" || value === "PRO";
 }
 
-/** 노쇼가 이 횟수에 닿으면 예약이 제한된다 */
-export const NO_SHOW_LIMIT = 3;
-export const SUSPEND_DAYS = 7;
+/** 노쇼 · 이용 정지 기준은 운영 정책(lib/policy)을 따른다 */
+export { NO_SHOW_LIMIT, NO_SHOW_RESET_MONTHS, SUSPEND_DAYS } from "@/lib/policy";
 
 export type CurrentUser = {
   id: string;
@@ -32,6 +31,11 @@ export type CurrentUser = {
   /** 이용 정지 만료일(ISO). 정지 상태가 아니면 null */
   suspendedUntil: string | null;
 };
+
+/** 노쇼 누적으로 신규 예약이 제한된 상태인지 */
+export function isSuspended(user: Pick<CurrentUser, "suspendedUntil">, now = new Date()) {
+  return !!user.suspendedUntil && new Date(user.suspendedUntil) > now;
+}
 
 /** PATCH /api/me 로 바꿀 수 있는 값 */
 export type UpdateMeInput = Partial<Pick<CurrentUser, "nickname" | "profileImageUrl" | "grade">>;

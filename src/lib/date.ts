@@ -41,3 +41,16 @@ export function addMinutes(time: string, minutes: number) {
   const total = h * 60 + m + minutes;
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
+
+/** 달력에 실제로 있는 날짜인지 (예: 2026-02-31, 2026-13-01은 아님) */
+export function isValidDateString(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && toDateString(parseDate(value)) === value;
+}
+
+/** 이용 시간 표시: 0.5 → "30분", 1.5 → "1시간 30분" */
+export function formatDuration(hours: number) {
+  const h = Math.floor(hours);
+  const m = Math.round((hours - h) * 60);
+  if (h === 0) return `${m}분`;
+  return m ? `${h}시간 ${m}분` : `${h}시간`;
+}

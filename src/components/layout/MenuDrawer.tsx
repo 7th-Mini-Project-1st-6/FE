@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { Avatar, Icon, IconButton, Skeleton, type IconName } from "@/components/ui";
 import { GradeBadge } from "@/features/member/components/GradeBadge";
 import { useCurrentUser } from "@/features/member/hooks/useCurrentUser";
+import { isSuspended } from "@/features/member/types";
 
 const MENU: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/mypage/profile", label: "내 프로필", icon: "user" },
@@ -62,9 +63,10 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
                 {user.creditBalance.toLocaleString()} C
               </span>
             </div>
-            {user.suspendedUntil && new Date(user.suspendedUntil) > new Date() && (
+            {isSuspended(user) && (
               <p className="text-danger mt-3 text-sm font-semibold">
-                {new Date(user.suspendedUntil).toLocaleDateString("ko-KR")}까지 예약이 제한돼요
+                {new Date(user.suspendedUntil!).toLocaleDateString("ko-KR")}까지 신규 예약이
+                제한돼요
               </p>
             )}
           </section>

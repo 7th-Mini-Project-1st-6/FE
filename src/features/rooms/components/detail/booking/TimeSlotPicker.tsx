@@ -2,6 +2,7 @@
 
 import { Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { MAX_BOOKING_HOURS } from "@/lib/policy";
 import type { RoomAvailability } from "../../../types";
 
 type Props = {
@@ -16,7 +17,7 @@ type Props = {
 };
 
 /**
- * 30분 칸 시간표. 첫 번째 누른 칸이 시작, 두 번째 누른 칸이 끝(포함)이다.
+ * 30분 칸 시간표. 한 칸을 누르면 30분, 이어서 뒤 칸을 누르면 거기까지(포함) 고른다.
  * 예약된 칸과 지난 시간은 누를 수 없다.
  */
 export function TimeSlotPicker({
@@ -69,7 +70,8 @@ export function TimeSlotPicker({
         })}
       </div>
       <p className="text-sub mt-2 text-xs">
-        시작 칸과 끝 칸을 차례로 눌러 주세요. 한 칸은 30분, 최소 1시간부터 예약할 수 있어요.
+        한 칸은 30분이에요. 시작 칸을 누르고, 더 쓰려면 끝 칸을 눌러 주세요. (최대{" "}
+        {MAX_BOOKING_HOURS}시간)
       </p>
     </div>
   );

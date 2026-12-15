@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button, IconButton } from "@/components/ui";
 import { useCurrentUser } from "@/features/member/hooks/useCurrentUser";
+import { isSuspended, NO_SHOW_LIMIT, SUSPEND_DAYS } from "@/features/member/types";
 import { cn } from "@/lib/cn";
 import { parseFilters } from "../../lib/filters";
 import type { RoomDetail } from "../../types";
@@ -26,14 +27,23 @@ const TITLE: Record<BookingType, string> = { hourly: "시간 단위 예약", mon
 /**
  * 예약 영역. 시간 단위 / 월 단위 예약 버튼을 누르면 그 아래에 날짜 · 시간 · 인원 선택이 펼쳐진다.
  * 일반 회원은 월 단위 예약이 비활성화된다. 필수 선택이 끝나면 결제하기가 활성화된다.
+ * 노쇼 누적으로 이용 정지된 회원은 정지 기간 동안 신규 예약을 할 수 없다.
  */
 export function BookingPanel({ room, variant }: Props) {
   const { data: user } = useCurrentUser();
   const searchParams = useSearchParams();
   const conditions = parseFilters(searchParams);
-  const [mode, setMode] = useState<BookingType | null>(null);
+  const [selectedMode, setMode] = useState<BookingType | null>(null);
   const [summary, setSummary] = useState<BookingSummary | null>(null);
-  const monthlyDisabled = user?.grade !== "PRO";
+  const suspended = !!user && isSuspended(user);
+  const monthlyDisabled = user?.grade !== "PRO" || suspended;
+  // 회원 상태가 바뀌어 더 이상 쓸 수 없는 예약 방식이면 접는다
+  const mode = suspended || (selectedMode === "monthly" && monthlyDisabled) ? null : selectedMode;
+  const notice = suspended
+    ? `노쇼 ${NO_SHOW_LIMIT}회로 ${new Date(user!.suspendedUntil!).toLocaleDateString("ko-KR")}까지 신규 예약이 제한돼요. (${SUSPEND_DAYS}일)`
+    : monthlyDisabled
+      ? MONTHLY_ONLY_PRO
+      : null;
 
   const form =
     mode === "hourly" ? (
@@ -49,6 +59,7 @@ export function BookingPanel({ room, variant }: Props) {
         block
         variant={mode === "hourly" || mode === null ? "primary" : "secondary"}
         aria-expanded={mode === "hourly"}
+        disabled={suspended}
         onClick={() => setMode(mode === "hourly" ? null : "hourly")}
       >
         시간 단위 예약하기
@@ -94,7 +105,11 @@ export function BookingPanel({ room, variant }: Props) {
               <span className="text-sub"> / 월</span>
             </p>
             <div className="flex gap-2 [&>button]:h-11 [&>button]:text-sm">{modeButtons}</div>
-            {monthlyDisabled && <p className="text-sub mt-1.5 text-xs">{MONTHLY_ONLY_PRO}</p>}
+            {notice && (
+              <p className={cn("mt-1.5 text-xs", suspended ? "text-danger" : "text-sub")}>
+                {notice}
+              </p>
+            )}
           </div>
         )}
         {modal}
@@ -118,7 +133,9 @@ export function BookingPanel({ room, variant }: Props) {
       </dl>
 
       <div className="mt-5 space-y-2">{modeButtons}</div>
-      {monthlyDisabled && <p className="text-sub mt-2 text-xs">{MONTHLY_ONLY_PRO}</p>}
+      {notice && (
+        <p className={cn("mt-2 text-xs", suspended ? "text-danger" : "text-sub")}>{notice}</p>
+      )}
 
       {form && <div className="mt-4">{form}</div>}
       {modal}

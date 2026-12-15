@@ -1,7 +1,8 @@
 "use client";
 
 import { Button, Modal } from "@/components/ui";
-import { formatLongDate } from "@/lib/date";
+import { formatDuration, formatLongDate } from "@/lib/date";
+import { REFUND_RULES } from "@/lib/policy";
 import type { BookingSummary } from "./types";
 
 /**
@@ -20,7 +21,7 @@ export function PaymentPendingModal({
       ? [
           ["예약 방식", "시간 단위"],
           ["날짜", formatLongDate(summary.date)],
-          ["시간", `${summary.start} ~ ${summary.end} (${summary.hours}시간)`],
+          ["시간", `${summary.start} ~ ${summary.end} (${formatDuration(summary.hours)})`],
           ["인원", `${summary.people}명`],
         ]
       : [
@@ -55,6 +56,11 @@ export function PaymentPendingModal({
         <p className="bg-surface text-sub mt-5 rounded-lg px-4 py-3 text-sm">
           결제 단계는 준비 중이에요. 결제 방식이 정해지면 여기에서 결제가 진행돼요.
         </p>
+        <ul className="text-sub mt-4 list-disc space-y-1 pl-5 text-xs leading-5">
+          {REFUND_RULES.map((rule) => (
+            <li key={rule}>{rule}</li>
+          ))}
+        </ul>
       </div>
     </Modal>
   );

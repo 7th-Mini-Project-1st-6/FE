@@ -59,7 +59,6 @@ const DESCRIPTIONS = [
 ];
 
 const RULES = [
-  "예약 시작 후 15분 안에 체크인해 주세요. 체크인하지 않으면 노쇼로 처리돼요.",
   "음식물 반입은 뚜껑이 있는 음료만 가능해요.",
   "퇴실할 때 사용한 장비와 테이블을 정리해 주세요.",
   "비품이 파손됐다면 퇴실 리포트로 알려 주세요.",
@@ -73,10 +72,9 @@ export function mockRoomDetail(room: RoomSummary): RoomDetail {
     // 사진은 관리자가 올린다. 목업에는 사진이 없어 자리 표시로 보인다
     images: [],
     description: DESCRIPTIONS[h % DESCRIPTIONS.length],
-    openTime: "08:00",
-    closeTime: "22:00",
+    openTime: "09:00",
+    closeTime: "21:00",
     rules: RULES,
-    refundPolicy: null,
   };
 }
 

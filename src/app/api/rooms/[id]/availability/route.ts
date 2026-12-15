@@ -1,13 +1,12 @@
 import type { NextRequest } from "next/server";
+import { isValidDateString } from "@/lib/date";
 import { getRoomAvailability } from "@/features/rooms/server/room-repository";
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** GET /api/rooms/:id/availability?date=YYYY-MM-DD — 하루 30분 칸별 예약 가능 여부 */
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/rooms/[id]/availability">) {
   const { id } = await ctx.params;
   const date = request.nextUrl.searchParams.get("date");
-  if (!date || !DATE_RE.test(date)) {
+  if (!date || !isValidDateString(date)) {
     return Response.json({ message: "날짜를 YYYY-MM-DD 형식으로 보내 주세요." }, { status: 400 });
   }
   await new Promise((resolve) => setTimeout(resolve, 250));

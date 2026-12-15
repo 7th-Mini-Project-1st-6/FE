@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui";
+import { BOOKING_RULES, REFUND_RULES } from "@/lib/policy";
 import { EQUIPMENT_LABEL } from "../../constants";
 import type { RoomDetail } from "../../types";
 
@@ -16,7 +17,20 @@ function NotRegistered({ what }: { what: string }) {
   return <p className="text-sub text-sm">공간 관리자가 등록한 {what}이 여기에 표시돼요.</p>;
 }
 
-/** 장소 안내 탭: 공간 소개 · 기본 정보 · 구비 시설 · 이용 수칙 · 환불 규정 · 위치 */
+function RuleList({ rules }: { rules: string[] }) {
+  return (
+    <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
+      {rules.map((rule) => (
+        <li key={rule}>{rule}</li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * 장소 안내 탭: 공간 소개 · 기본 정보 · 구비 시설 · 이용 수칙 · 예약 · 환불 규정 · 위치
+ * 이용 수칙은 공간 관리자가 등록하고, 예약 · 환불 규정은 서비스 운영 정책(lib/policy)을 보여준다.
+ */
 export function RoomInfoTab({ room }: { room: RoomDetail }) {
   return (
     <div>
@@ -69,12 +83,12 @@ export function RoomInfoTab({ room }: { room: RoomDetail }) {
         )}
       </InfoSection>
 
-      <InfoSection title="환불 규정">
-        {room.refundPolicy ? (
-          <p className="text-sm leading-6 whitespace-pre-line">{room.refundPolicy}</p>
-        ) : (
-          <NotRegistered what="환불 규정" />
-        )}
+      <InfoSection title="예약 규정">
+        <RuleList rules={BOOKING_RULES} />
+      </InfoSection>
+
+      <InfoSection title="취소 · 환불 규정">
+        <RuleList rules={REFUND_RULES} />
       </InfoSection>
 
       <InfoSection title="위치">

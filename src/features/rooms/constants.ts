@@ -93,12 +93,12 @@ export function isEquipmentId(value: string): value is EquipmentId {
   return value in EQUIPMENT_LABEL;
 }
 
-/** 운영 시간과 예약 단위 */
-export const OPEN_HOUR = 8;
-export const CLOSE_HOUR = 22;
-export const SLOT_MINUTES = 30;
+import { CLOSE_HOUR, OPEN_HOUR, SLOT_MINUTES } from "@/lib/policy";
 
-/** "08:00" ~ "22:00" 30분 간격 */
+/** 운영 시간과 예약 단위는 운영 정책(lib/policy)을 따른다 */
+export { CLOSE_HOUR, OPEN_HOUR, SLOT_MINUTES };
+
+/** "09:00" ~ "21:00" 30분 간격 */
 export const TIME_OPTIONS: string[] = Array.from(
   { length: ((CLOSE_HOUR - OPEN_HOUR) * 60) / SLOT_MINUTES + 1 },
   (_, i) => {

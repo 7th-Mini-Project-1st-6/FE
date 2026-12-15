@@ -3,17 +3,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Calendar, Stepper } from "@/components/ui";
-import { addDays, addMinutes, formatLongDate, toDateString } from "@/lib/date";
+import { addMinutes, formatDuration, formatLongDate } from "@/lib/date";
+import { MAX_BOOKING_HOURS } from "@/lib/policy";
 import { fetchRoomAvailability } from "../../../api/fetchRoomAvailability";
 import { SLOT_MINUTES, TIME_OPTIONS } from "../../../constants";
+import { bookableDateRange, MAX_BOOKING_SLOTS } from "../../../lib/filters";
 import type { RoomDetail, RoomFilters } from "../../../types";
 import { FormField } from "./FormField";
 import { PayFooter } from "./PayFooter";
 import { TimeSlotPicker } from "./TimeSlotPicker";
 import type { BookingSummary } from "./types";
-
-const MIN_SLOTS = 2; // 최소 1시간
-const BOOKABLE_DAYS = 60;
 
 type Props = {
   room: Pick<RoomDetail, "id" | "capacity" | "creditPerHour">;
@@ -22,12 +21,14 @@ type Props = {
   onPay: (summary: BookingSummary) => void;
 };
 
-/** 시간 단위 예약: 날짜 → 시간(30분 칸) → 인원 */
+/**
+ * 시간 단위 예약: 날짜 → 시간(30분 칸) → 인원
+ * 정책: 오늘부터 14일 뒤까지, 30분 단위, 1회 최대 5시간
+ */
 export function HourlyBookingForm({ room, initial, onPay }: Props) {
-  const today = toDateString(new Date());
-  const maxDate = addDays(today, BOOKABLE_DAYS);
-  const initialDate =
-    initial.date && initial.date >= today && initial.date <= maxDate ? initial.date : null;
+  const { min: today, max: maxDate } = bookableDateRange();
+  // 메인 필터 값은 parseFilters에서 이미 정책 범위로 걸러져 있다
+  const initialDate = initial.date;
 
   const [date, setDate] = useState<string | null>(initialDate);
   const [startIndex, setStartIndex] = useState<number | null>(() => {
@@ -35,9 +36,11 @@ export function HourlyBookingForm({ room, initial, onPay }: Props) {
     return i >= 0 ? i : null;
   });
   const [endIndex, setEndIndex] = useState<number | null>(() => {
-    const i = initialDate && initial.end ? TIME_OPTIONS.indexOf(initial.end) - 1 : -1;
+    const i =
+      initialDate && initial.start && initial.end ? TIME_OPTIONS.indexOf(initial.end) - 1 : -1;
     return i >= 0 ? i : null;
   });
+  const [notice, setNotice] = useState<string | null>(null);
   const [people, setPeople] = useState(Math.min(initial.people ?? 1, room.capacity));
 
   const availability = useQuery({
@@ -57,30 +60,46 @@ export function HourlyBookingForm({ room, initial, onPay }: Props) {
   const isFree = (i: number) =>
     !!slots?.[i]?.available && (disabledBefore === null || slots[i].start >= disabledBefore);
 
-  // 선택한 구간이 모두 비어 있을 때만 유효 (미리 채운 조건이 이미 찬 경우 무시)
+  const rangeFree = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, k) => from + k).every(isFree);
+
+  // 선택한 구간이 모두 비어 있고 5시간 이하일 때만 유효 (미리 채운 시간이 이미 찬 경우 무시)
   const rangeValid =
+    !!slots &&
     startIndex !== null &&
     endIndex !== null &&
-    endIndex - startIndex + 1 >= MIN_SLOTS &&
-    Array.from({ length: endIndex - startIndex + 1 }, (_, k) => startIndex + k).every(isFree);
-  const shownStart = slots && startIndex !== null && isFree(startIndex) ? startIndex : null;
-  const shownEnd = shownStart !== null && rangeValid ? endIndex : null;
+    endIndex >= startIndex &&
+    endIndex - startIndex + 1 <= MAX_BOOKING_SLOTS &&
+    rangeFree(startIndex, endIndex);
+  const shownStart = rangeValid ? startIndex : null;
+  const shownEnd = rangeValid ? endIndex : null;
 
+  function startAt(i: number) {
+    setStartIndex(i);
+    setEndIndex(i);
+  }
+
+  /** 한 칸을 누르면 30분 예약. 이어서 뒤 칸을 누르면 거기까지 늘어난다 */
   function selectSlot(i: number) {
-    if (shownStart === null || shownEnd !== null || i < shownStart) {
-      setStartIndex(i);
-      setEndIndex(null);
-      return;
+    setNotice(null);
+    if (shownStart === null || shownEnd === null || i < shownStart) return startAt(i);
+    if (shownEnd > shownStart) {
+      // 이미 구간을 골랐으면 같은 칸이 아닌 이상 새로 시작
+      return startAt(i);
     }
     if (i === shownStart) {
       setStartIndex(null);
+      setEndIndex(null);
       return;
     }
-    const between = Array.from({ length: i - shownStart + 1 }, (_, k) => shownStart + k);
-    if (between.every(isFree)) setEndIndex(i);
+    if (i - shownStart + 1 > MAX_BOOKING_SLOTS) {
+      setNotice(`1회 예약은 최대 ${MAX_BOOKING_HOURS}시간까지 할 수 있어요.`);
+      return;
+    }
+    if (rangeFree(shownStart, i)) setEndIndex(i);
     else {
-      setStartIndex(i);
-      setEndIndex(null);
+      setNotice("중간에 이미 예약된 시간이 있어요.");
+      startAt(i);
     }
   }
 
@@ -90,13 +109,7 @@ export function HourlyBookingForm({ room, initial, onPay }: Props) {
   const end = rangeValid ? addMinutes(TIME_OPTIONS[endIndex!], SLOT_MINUTES) : null;
   const ready = !!date && rangeValid && people >= 1;
 
-  const hint = !date
-    ? "날짜를 골라 주세요."
-    : !rangeValid
-      ? shownStart !== null
-        ? "끝나는 시간 칸을 눌러 주세요. (최소 1시간)"
-        : "이용 시간을 골라 주세요."
-      : null;
+  const hint = !date ? "날짜를 골라 주세요." : !rangeValid ? "이용 시간을 골라 주세요." : null;
 
   return (
     <div>
@@ -109,11 +122,15 @@ export function HourlyBookingForm({ room, initial, onPay }: Props) {
             setDate(d);
             setStartIndex(null);
             setEndIndex(null);
+            setNotice(null);
           }}
         />
       </FormField>
 
-      <FormField title="시간" value={start && end ? `${start} ~ ${end} (${hours}시간)` : undefined}>
+      <FormField
+        title="시간"
+        value={start && end ? `${start} ~ ${end} (${formatDuration(hours)})` : undefined}
+      >
         <TimeSlotPicker
           slots={slots}
           loading={!!date && availability.isPending}
@@ -123,6 +140,7 @@ export function HourlyBookingForm({ room, initial, onPay }: Props) {
           endIndex={shownEnd}
           onSelect={selectSlot}
         />
+        {notice && <p className="text-danger mt-2 text-xs">{notice}</p>}
       </FormField>
 
       <FormField title="인원" value={`${people}명`}>

@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { Calendar, Chip, Stepper } from "@/components/ui";
-import { addDays, formatLongDate, monthlyEndDate, toDateString } from "@/lib/date";
+import { formatLongDate, monthlyEndDate } from "@/lib/date";
+import { bookableDateRange } from "../../../lib/filters";
 import type { RoomDetail, RoomFilters } from "../../../types";
 import { FormField } from "./FormField";
 import { PayFooter } from "./PayFooter";
 import type { BookingSummary } from "./types";
 
 const MONTH_OPTIONS = [1, 3, 6, 12];
-const BOOKABLE_DAYS = 90;
 
 type Props = {
   room: Pick<RoomDetail, "capacity" | "creditPerMonth">;
@@ -23,7 +23,7 @@ type Props = {
  * TODO(백엔드): 기간 중 이미 잡힌 예약과 겹치는지 확인
  */
 export function MonthlyBookingForm({ room, initial, onPay }: Props) {
-  const today = toDateString(new Date());
+  const { min, max } = bookableDateRange();
   const [startDate, setStartDate] = useState<string | null>(null);
   const [months, setMonths] = useState<number | null>(null);
   const [people, setPeople] = useState(Math.min(initial.people ?? 1, room.capacity));
@@ -37,8 +37,8 @@ export function MonthlyBookingForm({ room, initial, onPay }: Props) {
       <FormField title="시작일" value={startDate ? formatLongDate(startDate) : undefined}>
         <Calendar
           value={startDate}
-          min={addDays(today, 1)}
-          max={addDays(today, BOOKABLE_DAYS)}
+          min={min}
+          max={max}
           onChange={setStartDate}
           label="시작일 선택"
         />

@@ -58,8 +58,6 @@ export type RoomDetail = RoomSummary & {
   closeTime: string;
   /** 관리자가 등록한 이용 수칙. 없으면 null */
   rules: string[] | null;
-  /** 관리자가 등록한 환불 규정. 없으면 null */
-  refundPolicy: string | null;
 };
 
 export type RoomReview = {

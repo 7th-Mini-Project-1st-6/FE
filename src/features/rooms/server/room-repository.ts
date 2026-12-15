@@ -36,9 +36,9 @@ function isAvailable(room: RoomSummary, filters: RoomFilters) {
     }
     return true;
   }
-  // 날짜만 고른 경우: 1시간(연속 2슬롯) 이상 비어 있으면 가능
-  for (let s = 0; s < SLOTS_PER_DAY - 1; s++) {
-    if (!isBooked(room.id, filters.date, s) && !isBooked(room.id, filters.date, s + 1)) return true;
+  // 날짜만 고른 경우: 예약 가능한 30분 칸이 하나라도 있으면 가능
+  for (let s = 0; s < SLOTS_PER_DAY; s++) {
+    if (!isBooked(room.id, filters.date, s)) return true;
   }
   return false;
 }
