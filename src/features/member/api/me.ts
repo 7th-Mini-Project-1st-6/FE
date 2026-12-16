@@ -7,7 +7,7 @@ async function readError(res: Response) {
 
 /** 비로그인(401)이면 null */
 export async function fetchMe(): Promise<CurrentUser | null> {
-  const res = await fetch("/api/members/me");
+  const res = await fetch("/api/members/me", { cache: "no-store" });
   if (res.status === 401) return null;
   if (!res.ok) throw await readError(res);
   return res.json();
