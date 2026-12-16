@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Meetroom (가칭)
 
-## Getting Started
+필요할 때 바로 빌리는 회의실 예약 서비스 프론트엔드.
 
-First, run the development server:
+- 일반 회원: 이용하는 공간 · 공용 장비 요금을 결제
+- 입주 회원: 1인 좌석 무료, 그 밖의 공간 · 공용 장비는 결제
+
+## 실행
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
+npm run lint
+npm run format
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 스택
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Next.js App Router · React · TypeScript · Tailwind CSS v4 · TanStack Query
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 폴더 구조
 
-## Learn More
+```
+src/
+├─ app/                      페이지(라우트)와 Route Handler
+│  ├─ layout.tsx             AppShell(헤더·메뉴)로 모든 화면을 감싼다
+│  ├─ page.tsx               메인: 필터 바 + 회의실 목록
+│  ├─ api/rooms/route.ts     GET /api/rooms (지금은 목업)
+│  ├─ rooms/[id]/            공간 상세 (준비 중)
+│  ├─ mypage/*               내 프로필 · 예약 현황 (준비 중)
+│  └─ login/                 로그인 (준비 중)
+├─ components/
+│  ├─ layout/                공통 레이아웃 — AppShell, AppHeader, MenuDrawer, PageContainer
+│  └─ ui/                    공용 UI — Button, Chip, Modal, Stepper, EmptyState, Skeleton, Icon …
+├─ features/
+│  ├─ rooms/                 회의실 목록·필터 (메인)
+│  └─ member/                회원 등급·현재 사용자
+├─ lib/                      cn, 시드 난수, 서비스명 상수
+└─ mocks/                    목업 데이터
+```
 
-To learn more about Next.js, take a look at the following resources:
+## 새 화면 만들기
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+헤더와 메뉴(☰) 드로어는 루트 레이아웃에 이미 들어 있다. 페이지는 본문만 그리면 된다.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```tsx
+// src/app/mypage/reservations/page.tsx
+import { PageContainer } from "@/components/layout";
+import { Button, EmptyState } from "@/components/ui";
 
-## Deploy on Vercel
+export default function Page() {
+  return (
+    <PageContainer title="예약 현황" width="narrow">
+      {/* 본문 */}
+    </PageContainer>
+  );
+}
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- 화면 전용 컴포넌트·훅은 `src/features/{영역}/` 아래에 둔다 (예: `features/booking`, `features/chat`)
+- 두 곳 이상에서 쓰는 UI는 `src/components/ui`로 올린다
+- 회의실 카드가 필요하면 `import { RoomCard, RoomGrid } from "@/features/rooms"`
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 백엔드 연결 지점
+
+| 지점        | 지금                           | 바꿀 곳                                                    |
+| ----------- | ------------------------------ | ---------------------------------------------------------- |
+| 회의실 목록 | `mocks/rooms.ts`를 걸러서 반환 | `features/rooms/server/room-repository.ts`의 `searchRooms` |
+| 현재 사용자 | `mocks/user.ts` 고정값         | `features/member/hooks/useCurrentUser.ts`                  |
+
+`GET /api/rooms` 쿼리: `q`, `region`(쉼표 구분), `date`(YYYY-MM-DD), `start`·`end`(HH:mm), `people`, `equipment`(쉼표 구분), `cursor`, `seed`
+응답: `{ items, nextCursor, total, seed }`. 메인 URL 쿼리와 이름이 같다.
+
+## 규칙
+
+- 색상은 테마 토큰 클래스만 쓴다: `bg-bg`, `bg-surface`, `bg-surface-strong`, `text-text`, `text-sub`, `border-border`, `bg-accent`, `text-accent`, `bg-accent-soft`, `text-on-accent`, `text-danger`. `bg-[#...]`나 `bg-gray-800` 같은 값은 쓰지 않는다 (다크 모드가 깨진다)
+- 필터 상태는 URL 쿼리에 둔다 (`useRoomFilters`). 새로고침·공유·뒤로가기에도 유지된다
+- 검색은 입력 중에 조회하지 않고 제출할 때만 조회한다
+- 커밋 전 `npm run lint`, `npm run format`
