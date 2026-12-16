@@ -1,0 +1,77 @@
+import type { EquipmentId } from "@/features/rooms/constants";
+
+/**
+ * CONFIRMED: 결제가 끝난 확정 예약
+ * COMPLETED: 이용 완료
+ * NO_SHOW: 시작 후 15분 안에 체크인하지 않아 노쇼 처리됨 (취소 · 환불 불가)
+ * CANCELED: 취소됨
+ */
+export type ReservationStatus = "CONFIRMED" | "COMPLETED" | "NO_SHOW" | "CANCELED";
+
+export type Reservation = {
+  id: string;
+  room: {
+    id: string;
+    name: string;
+    branchName: string;
+    floor: number;
+    address: string;
+  };
+  /** YYYY-MM-DD, HH:mm (운영 시간 안, 30분 단위) */
+  date: string;
+  start: string;
+  end: string;
+  people: number;
+  equipment: Array<{ id: EquipmentId; label: string; quantity: number }>;
+  /** 실제 결제 금액 (원) */
+  totalPrice: number;
+  status: ReservationStatus;
+  /** 취소된 예약만: 취소 시각(ISO)과 환불 금액 */
+  canceledAt: string | null;
+  refundAmount: number | null;
+  /** 이용 완료 예약에 후기를 썼는지. 예약 하나에 후기 하나 */
+  reviewed: boolean;
+};
+
+/** 후기: 별점 1~5, 내용 10~500자 */
+export const REVIEW_CONTENT_MIN = 10;
+export const REVIEW_CONTENT_MAX = 500;
+export const RATING_LABELS = [
+  "별로예요",
+  "아쉬워요",
+  "보통이에요",
+  "좋았어요",
+  "최고예요",
+] as const;
+
+export type ReviewInput = { rating: number; content: string };
+
+/** 입력값 검사. 문제가 없으면 null */
+export function validateReview(input: Partial<ReviewInput>): string | null {
+  const { rating, content } = input;
+  if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return "별점을 골라 주세요.";
+  }
+  const length = typeof content === "string" ? content.trim().length : 0;
+  if (length < REVIEW_CONTENT_MIN) return `후기를 ${REVIEW_CONTENT_MIN}자 이상 써 주세요.`;
+  if (length > REVIEW_CONTENT_MAX) return `후기는 ${REVIEW_CONTENT_MAX}자까지 쓸 수 있어요.`;
+  return null;
+}
+
+export type ReservationTab = "upcoming" | "past" | "canceled";
+
+export const RESERVATION_TABS: Array<{ id: ReservationTab; label: string }> = [
+  { id: "upcoming", label: "이용 예정" },
+  { id: "past", label: "지난 예약" },
+  { id: "canceled", label: "취소" },
+];
+
+export function isReservationTab(value: unknown): value is ReservationTab {
+  return value === "upcoming" || value === "past" || value === "canceled";
+}
+
+export type ReservationListResponse = {
+  items: Reservation[];
+  nextCursor: string | null;
+  total: number;
+};

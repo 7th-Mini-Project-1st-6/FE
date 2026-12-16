@@ -1,0 +1,106 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Avatar, Button, EmptyState, Skeleton } from "@/components/ui";
+import { useCurrentUser } from "../hooks/useCurrentUser";
+import { GradeBadge } from "./GradeBadge";
+import { GradeChangeModal } from "./GradeChangeModal";
+import { ProfileEditModal } from "./ProfileEditModal";
+import { ProfileSection } from "./ProfileSection";
+import { UsageStatus } from "./UsageStatus";
+
+type Panel = "edit" | "grade" | null;
+
+/** 마이페이지 > 내 프로필 본문 */
+export function ProfileView() {
+  const { data: user, status, error, refetch } = useCurrentUser();
+  const [panel, setPanel] = useState<Panel>(null);
+
+  if (status === "pending") {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <EmptyState
+        icon="refresh"
+        title="내 정보를 불러오지 못했어요"
+        description={error.message}
+        action={
+          <Button variant="secondary" onClick={() => refetch()}>
+            다시 시도
+          </Button>
+        }
+      />
+    );
+  }
+
+  if (!user) {
+    return (
+      <EmptyState
+        icon="user"
+        title="로그인이 필요해요"
+        action={
+          <Link
+            href="/login"
+            className="bg-accent text-on-accent inline-flex h-10 items-center rounded-lg px-4 text-sm font-semibold"
+          >
+            로그인
+          </Link>
+        }
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-10">
+      <section aria-label="내 정보">
+        <div className="flex items-center justify-between gap-4">
+          <Avatar src={user.profileImageUrl} alt={`${user.nickname} 프로필 이미지`} size={72} />
+          <Button variant="secondary" size="sm" onClick={() => setPanel("edit")}>
+            수정
+          </Button>
+        </div>
+
+        <dl className="mt-6 grid grid-cols-[5.5rem_1fr] gap-x-4 gap-y-4 text-sm">
+          <dt className="text-sub">닉네임</dt>
+          <dd className="min-w-0 truncate font-semibold">{user.nickname}</dd>
+
+          <dt className="text-sub">이메일</dt>
+          <dd className="min-w-0 truncate">{user.email}</dd>
+
+          <dt className="text-sub">전화번호</dt>
+          <dd className={user.phone ? "" : "text-sub"}>{user.phone ?? "등록된 번호가 없어요"}</dd>
+
+          <dt className="text-sub">회원등급</dt>
+          <dd>
+            <GradeBadge grade={user.grade} />
+            <button
+              type="button"
+              onClick={() => setPanel("grade")}
+              className="text-sub hover:text-text mt-1.5 block text-xs underline underline-offset-2"
+            >
+              변경하기
+            </button>
+          </dd>
+        </dl>
+      </section>
+
+      <ProfileSection title="이용 상태">
+        <UsageStatus user={user} />
+      </ProfileSection>
+
+      {panel === "edit" && <ProfileEditModal user={user} onClose={() => setPanel(null)} />}
+      {panel === "grade" && (
+        <GradeChangeModal current={user.grade} onClose={() => setPanel(null)} />
+      )}
+    </div>
+  );
+}

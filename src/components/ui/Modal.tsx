@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
+import { cn } from "@/lib/cn";
+import { IconButton } from "./IconButton";
+
+type ModalProps = {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  /** 하단 고정 영역 (적용·초기화 버튼 등) */
+  footer?: ReactNode;
+  className?: string;
+};
+
+/**
+ * 데스크톱은 가운데 모달, 모바일(640px 미만)은 아래에서 올라오는 시트.
+ * 네이티브 <dialog>를 써서 ESC 닫기·포커스 가두기를 브라우저에 맡긴다.
+ */
+export function Modal({ open, onClose, title, children, footer, className }: ModalProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onCancel={(e) => {
+        // ESC도 부모의 onClose로 넘긴다. 닫을지는 부모가 정한다 (작성 중 확인 등)
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        // 바깥(backdrop) 클릭 시 닫기
+        if (e.target === e.currentTarget) onClose();
+      }}
+      aria-label={title}
+      className={cn(
+        "bg-bg text-text m-0 mt-auto max-h-[85dvh] w-full max-w-none rounded-t-2xl p-0",
+        "sm:m-auto sm:max-h-[80dvh] sm:w-[480px] sm:rounded-2xl",
+        className,
+      )}
+    >
+      <div className="flex max-h-[inherit] flex-col">
+        <header className="border-border flex items-center justify-between border-b px-5 py-3">
+          <h2 className="text-base font-bold">{title}</h2>
+          <IconButton icon="close" label="닫기" onClick={onClose} className="-mr-2" />
+        </header>
+        <div className="flex-1 overflow-y-auto">{children}</div>
+        {footer && <footer className="border-border border-t px-5 py-3">{footer}</footer>}
+      </div>
+    </dialog>
+  );
+}
