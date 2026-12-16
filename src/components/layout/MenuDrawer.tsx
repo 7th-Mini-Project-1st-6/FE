@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, Icon, IconButton, Skeleton, type IconName } from "@/components/ui";
 import { GradeBadge } from "@/features/member/components/GradeBadge";
-import { useCurrentUser } from "@/features/member/hooks/useCurrentUser";
+import { ME_QUERY_KEY, useCurrentUser } from "@/features/member/hooks/useCurrentUser";
 import { isSuspended } from "@/features/member/types";
 
 const MENU: Array<{ href: string; label: string; icon: IconName }> = [
@@ -20,6 +22,8 @@ type MenuDrawerProps = {
 /** 헤더의 메뉴(☰) 버튼으로 여는 왼쪽 드로어. 프로필 요약 + 마이페이지 메뉴 */
 export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const { data: user, isPending } = useCurrentUser();
 
   useEffect(() => {
@@ -28,6 +32,15 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    queryClient.setQueryData(ME_QUERY_KEY, null);
+    await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
+    onClose();
+    router.push("/");
+    router.refresh();
+  }
 
   return (
     <dialog
@@ -71,7 +84,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
               onClick={onClose}
               className="bg-accent text-on-accent mt-3 inline-flex h-10 items-center rounded-lg px-4 text-sm font-semibold"
             >
-              로그인
+              로그인 / 회원가입
             </Link>
           </section>
         )}
@@ -93,6 +106,18 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
             ))}
           </ul>
         </nav>
+
+        {user && (
+          <div className="border-border border-t p-4">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="border-border hover:bg-surface w-full rounded-lg border py-2.5 text-sm font-semibold"
+            >
+              로그아웃
+            </button>
+          </div>
+        )}
       </div>
     </dialog>
   );

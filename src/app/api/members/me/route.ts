@@ -43,5 +43,7 @@ export async function PATCH(request: Request) {
     input.grade = body.grade;
   }
 
-  return Response.json(await updateMe(input));
+  const updated = await updateMe(input);
+  if (!updated) return Response.json({ message: "로그인이 필요해요." }, { status: 401 });
+  return Response.json(updated);
 }
