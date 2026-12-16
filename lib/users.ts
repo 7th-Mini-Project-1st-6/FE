@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 
-export type MembershipTier = "BRONZE" | "SILVER" | "GOLD";
+export type MembershipTier = "Basic" | "Pro";
 
 export interface SpaceReservation {
   id: string;
@@ -129,7 +129,7 @@ export async function createUser(input: {
     name,
     email,
     credits: 100,
-    tier: "BRONZE",
+    tier: "Basic",
     reservations: [
       {
         id: "res-101",

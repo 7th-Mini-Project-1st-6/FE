@@ -1,12 +1,34 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { getSession } from "@/lib/session";
 
-export default async function HomePage() {
+async function AuthHeaderButton() {
   const session = await getSession();
 
+  if (session) {
+    return (
+      <Link
+        href="/my-page"
+        className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
+      >
+        myPage
+      </Link>
+    );
+  }
+
+  return (
+    <Link
+      href="/auth"
+      className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100"
+    >
+      로그인/회원가입
+    </Link>
+  );
+}
+
+export default function HomePage() {
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* 상단 헤더: 우측 상단에 로그인 여부에 따라 myPage 또는 로그인/회원가입 버튼 배치 */}
       <header className="border-b bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
           <Link href="/" className="text-base font-bold text-gray-900">
@@ -14,21 +36,13 @@ export default async function HomePage() {
           </Link>
 
           <nav className="flex items-center gap-3">
-            {session ? (
-              <Link
-                href="/my-page"
-                className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
-              >
-                myPage
-              </Link>
-            ) : (
-              <Link
-                href="/auth"
-                className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100"
-              >
-                로그인/회원가입
-              </Link>
-            )}
+            <Suspense
+              fallback={
+                <div className="h-9 w-24 animate-pulse rounded-lg bg-gray-100" />
+              }
+            >
+              <AuthHeaderButton />
+            </Suspense>
           </nav>
         </div>
       </header>

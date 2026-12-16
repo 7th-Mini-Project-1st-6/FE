@@ -36,17 +36,29 @@ export default function AuthPage() {
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  function switchMode(nextMode: Mode) {
+    setMode(nextMode);
+    setConfirmPassword("");
+    setError(null);
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
 
     if (mode === "register") {
+      if (password !== confirmPassword) {
+        setError("비밀번호와 비밀번호 확인이 일치하지 않습니다.");
+        return;
+      }
+
       const emailErr = checkEmailClient(email);
       if (emailErr) {
         setError(emailErr);
@@ -61,7 +73,7 @@ export default function AuthPage() {
       const payload =
         mode === "login"
           ? { username, password }
-          : { username, password, name, email };
+          : { username, password, confirmPassword, name, email };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -85,43 +97,44 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="border-b bg-white">
+    <div className="min-h-screen bg-white text-gray-900">
+      {/* 흰색 상단 헤더 */}
+      <header className="border-b border-gray-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
           <Link href="/" className="text-base font-bold text-gray-900">
             오피스 공용공간 대여 시스템
           </Link>
           <Link
             href="/"
-            className="rounded-lg border px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
+            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-100"
           >
             홈으로
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto mt-10 max-w-md rounded-xl border bg-white p-6 shadow-sm">
-        <div className="mb-6 flex gap-2 rounded-lg bg-gray-100 p-1">
+      {/* 흰색 페이지 배경 위 검은색 입력 폼 */}
+      <main className="mx-auto mt-12 max-w-md rounded-2xl border border-zinc-800 bg-black p-7 text-zinc-100 shadow-xl">
+        {/* 로그인 / 회원가입 전환 탭 */}
+        <div className="mb-6 flex gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 p-1">
           <button
             type="button"
-            onClick={() => {
-              setMode("login");
-              setError(null);
-            }}
-            className={`flex-1 rounded-md py-2 text-sm font-medium ${
-              mode === "login" ? "bg-white shadow" : "text-gray-600"
+            onClick={() => switchMode("login")}
+            className={`flex-1 rounded-lg py-2 text-sm font-semibold transition ${
+              mode === "login"
+                ? "bg-white text-black shadow"
+                : "text-zinc-400 hover:text-white"
             }`}
           >
             로그인
           </button>
           <button
             type="button"
-            onClick={() => {
-              setMode("register");
-              setError(null);
-            }}
-            className={`flex-1 rounded-md py-2 text-sm font-medium ${
-              mode === "register" ? "bg-white shadow" : "text-gray-600"
+            onClick={() => switchMode("register")}
+            className={`flex-1 rounded-lg py-2 text-sm font-semibold transition ${
+              mode === "register"
+                ? "bg-white text-black shadow"
+                : "text-zinc-400 hover:text-white"
             }`}
           >
             회원가입
@@ -130,66 +143,97 @@ export default function AuthPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium">아이디</label>
+            <label className="block text-sm font-semibold text-zinc-200">
+              아이디
+            </label>
             <input
               type="text"
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="4자 이상 입력"
-              className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+              className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-white focus:ring-1 focus:ring-white"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium">비밀번호</label>
+            <label className="block text-sm font-semibold text-zinc-200">
+              비밀번호
+            </label>
             <input
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="8자 이상 입력"
-              className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+              className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-white focus:ring-1 focus:ring-white"
             />
           </div>
 
           {mode === "register" && (
             <>
               <div>
-                <label className="block text-sm font-medium">이름</label>
+                <label className="block text-sm font-semibold text-zinc-200">
+                  비밀번호 확인
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="비밀번호를 한 번 더 입력"
+                  className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-white focus:ring-1 focus:ring-white"
+                />
+                {confirmPassword.length > 0 && password !== confirmPassword && (
+                  <p className="mt-1.5 text-xs font-medium text-rose-400">
+                    비밀번호가 일치하지 않습니다.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-zinc-200">
+                  이름
+                </label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="홍길동"
-                  className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+                  className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-white focus:ring-1 focus:ring-white"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium">이메일</label>
+                <label className="block text-sm font-semibold text-zinc-200">
+                  이메일
+                </label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="example@gmail.com 또는 example@naver.com"
-                  className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+                  className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-white focus:ring-1 focus:ring-white"
                 />
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1.5 text-xs text-zinc-400">
                   gmail.com, naver.com 등 정상 이메일 주소를 입력해 주세요.
                 </p>
               </div>
             </>
           )}
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && (
+            <div className="rounded-lg border border-rose-500/40 bg-rose-950/50 px-3.5 py-2.5 text-sm font-medium text-rose-300">
+              {error}
+            </div>
+          )}
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-md bg-black py-2.5 text-sm font-medium text-white disabled:opacity-50"
+            className="mt-2 w-full rounded-lg bg-white py-2.5 text-sm font-bold text-black transition hover:bg-zinc-200 disabled:opacity-50"
           >
             {loading
               ? "처리 중..."

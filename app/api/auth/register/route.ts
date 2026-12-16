@@ -7,6 +7,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const username = String(body.username ?? "").trim();
     const password = String(body.password ?? "");
+    const confirmPassword = String(body.confirmPassword ?? "");
     const name = String(body.name ?? "").trim();
     const email = String(body.email ?? "").trim().toLowerCase();
 
@@ -19,6 +20,12 @@ export async function POST(req: Request) {
     if (password.length < 8) {
       return NextResponse.json(
         { error: "비밀번호는 8자 이상이어야 합니다." },
+        { status: 400 }
+      );
+    }
+    if (password !== confirmPassword) {
+      return NextResponse.json(
+        { error: "비밀번호와 비밀번호 확인이 일치하지 않습니다." },
         { status: 400 }
       );
     }
