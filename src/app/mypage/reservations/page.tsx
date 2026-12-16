@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { PageContainer } from "@/components/layout";
-import { EmptyState } from "@/components/ui";
+import { Skeleton } from "@/components/ui";
+import { ReservationsView } from "@/features/reservations";
 
 export const metadata: Metadata = { title: "예약 현황" };
 
-// TODO: 담당자가 구현. PageContainer 안에 본문만 그리면 헤더·메뉴는 자동으로 붙는다.
-export default function Page() {
+export default function ReservationsPage() {
   return (
     <PageContainer title="예약 현황" width="narrow">
-      <EmptyState
-        icon="building"
-        title="준비 중인 화면이에요"
-        description="다가오는 예약 · 지난 예약 · 취소된 예약이 들어갈 자리예요."
-      />
+      <Suspense fallback={<Skeleton className="h-44 rounded-2xl" />}>
+        <ReservationsView />
+      </Suspense>
     </PageContainer>
   );
 }

@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { Icon, IconButton, type IconName } from "@/components/ui";
+import { Avatar, Icon, IconButton, Skeleton, type IconName } from "@/components/ui";
+import { GradeBadge } from "@/features/member/components/GradeBadge";
 import { useCurrentUser } from "@/features/member/hooks/useCurrentUser";
-import { GRADE_DESCRIPTION, GRADE_LABEL } from "@/features/member/types";
-import { cn } from "@/lib/cn";
+import { isSuspended } from "@/features/member/types";
 
 const MENU: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/mypage/profile", label: "내 프로필", icon: "user" },
   { href: "/mypage/reservations", label: "예약 현황", icon: "ticket" },
-  { href: "/mypage/credits", label: "크레딧 관리", icon: "coin" },
 ];
 
 type MenuDrawerProps = {
@@ -21,7 +20,7 @@ type MenuDrawerProps = {
 /** 헤더의 메뉴(☰) 버튼으로 여는 왼쪽 드로어. 프로필 요약 + 마이페이지 메뉴 */
 export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const ref = useRef<HTMLDialogElement>(null);
-  const user = useCurrentUser();
+  const { data: user, isPending } = useCurrentUser();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -43,36 +42,24 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
           <IconButton icon="close" label="메뉴 닫기" onClick={onClose} />
         </div>
 
-        {user ? (
+        {isPending ? (
+          <section className="border-border space-y-3 border-b px-5 pb-5">
+            <Skeleton className="h-12 w-40" />
+            <Skeleton className="h-12 w-full rounded-xl" />
+          </section>
+        ) : user ? (
           <section className="border-border border-b px-5 pb-5">
             <div className="flex items-center gap-3">
-              <span className="bg-surface text-sub flex size-12 items-center justify-center rounded-full">
-                <Icon name="user" size={24} />
-              </span>
+              <Avatar src={user.profileImageUrl} alt={`${user.nickname} 프로필 이미지`} />
               <div>
                 <p className="text-base font-bold">{user.nickname}</p>
-                <span
-                  className={cn(
-                    "mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold",
-                    user.grade === "PRO"
-                      ? "bg-accent text-on-accent"
-                      : "bg-accent-soft text-accent",
-                  )}
-                >
-                  {GRADE_LABEL[user.grade]}
-                </span>
+                <GradeBadge grade={user.grade} className="mt-1" />
               </div>
             </div>
-            <p className="text-sub mt-2 text-xs">{GRADE_DESCRIPTION[user.grade]}</p>
-            <div className="bg-surface mt-4 flex items-center justify-between rounded-xl px-4 py-3">
-              <span className="text-sub text-sm">보유 크레딧</span>
-              <span className="text-base font-bold tabular-nums">
-                {user.creditBalance.toLocaleString()} C
-              </span>
-            </div>
-            {user.suspendedUntil && (
+            {isSuspended(user) && (
               <p className="text-danger mt-3 text-sm font-semibold">
-                {new Date(user.suspendedUntil).toLocaleDateString("ko-KR")}까지 예약이 제한돼요
+                {new Date(user.suspendedUntil!).toLocaleDateString("ko-KR")}까지 신규 예약이
+                제한돼요
               </p>
             )}
           </section>

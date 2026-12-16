@@ -1,4 +1,6 @@
+export { Avatar } from "./Avatar";
 export { Button, type ButtonProps } from "./Button";
+export { Calendar } from "./Calendar";
 export { Chip } from "./Chip";
 export { EmptyState } from "./EmptyState";
 export { Icon, type IconName } from "./Icon";

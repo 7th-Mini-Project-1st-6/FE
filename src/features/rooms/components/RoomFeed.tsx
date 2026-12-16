@@ -1,7 +1,6 @@
 "use client";
 
 import { Button, EmptyState, InfiniteScrollTrigger } from "@/components/ui";
-import { useCurrentUser } from "@/features/member/hooks/useCurrentUser";
 import { useRoomFeed } from "../hooks/useRoomFeed";
 import { useRoomFilters } from "../hooks/useRoomFilters";
 import { hasAnyFilter, toSearchParams } from "../lib/filters";
@@ -22,7 +21,6 @@ function SkeletonGrid({ count }: { count: number }) {
 /** 메인 회의실 목록: 필터·검색 결과 또는 (아무 조건 없으면) 무작위 목록을 무한 스크롤 */
 export function RoomFeed() {
   const { filters, resetFilters } = useRoomFilters();
-  const user = useCurrentUser();
   const { data, status, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useRoomFeed(filters);
 
@@ -31,7 +29,7 @@ export function RoomFeed() {
   const rooms = data?.pages.flatMap((page) => page.items) ?? [];
 
   // 상세 화면 예약 모달의 초기값으로 넘길 조건
-  const detailQuery = toSearchParams({ ...filters, q: "", regions: [], equipment: [] }).toString();
+  const detailQuery = toSearchParams({ ...filters, q: "", regions: [] }).toString();
 
   const heading = filters.q
     ? `'${filters.q}' 검색 결과`
@@ -66,7 +64,7 @@ export function RoomFeed() {
       {status === "success" && rooms.length === 0 && (
         <EmptyState
           title="조건에 맞는 회의실이 없어요"
-          description="지역을 넓히거나 날짜·인원·장비 조건을 바꿔 보세요."
+          description="지역을 넓히거나 날짜·인원 조건을 바꿔 보세요."
           action={
             filtered && (
               <Button variant="secondary" onClick={resetFilters}>
@@ -85,7 +83,6 @@ export function RoomFeed() {
                 key={room.id}
                 room={room}
                 query={detailQuery}
-                grade={user?.grade}
                 showAvailable={!!filters.date}
               />
             ))}

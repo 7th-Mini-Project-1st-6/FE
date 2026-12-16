@@ -12,11 +12,9 @@ export type RoomSummary = {
   address: string;
   floor: number;
   capacity: number;
-  /** 일반 회원 단기 예약 가격 (시간당) */
-  creditPerHour: number;
-  /** 입주 회원 월 단위 예약 가격 (한 달) */
-  creditPerMonth: number;
-  /** 기본 구비 시설·대여 가능 장비 */
+  /** 시간당 이용 요금 (원) */
+  pricePerHour: number;
+  /** 이 공간과 함께 빌릴 수 있는 공용 장비 */
   equipment: EquipmentId[];
   rating: number;
   reviewCount: number;
@@ -34,7 +32,6 @@ export type RoomFilters = {
   start: string | null;
   end: string | null;
   people: number | null;
-  equipment: EquipmentId[];
 };
 
 export type RoomListResponse = {
@@ -43,4 +40,53 @@ export type RoomListResponse = {
   total: number;
   /** 무작위 순서 고정용. 다음 페이지 요청에 그대로 넘긴다 */
   seed: number;
+};
+
+/**
+ * 공간 상세. 관리자가 등록한 정보를 그대로 보여준다.
+ * TODO(백엔드): 항목이 확정되면 이 타입을 API 응답에 맞춘다.
+ */
+export type RoomDetail = RoomSummary & {
+  /** 공간 사진 URL. 첫 장이 대표 사진 */
+  images: string[];
+  description: string;
+  /** 운영 시간 HH:mm */
+  openTime: string;
+  closeTime: string;
+  /** 관리자가 등록한 이용 수칙. 없으면 null */
+  rules: string[] | null;
+};
+
+export type RoomReview = {
+  id: string;
+  nickname: string;
+  /** 1~5 */
+  rating: number;
+  content: string;
+  /** 이용일 YYYY-MM-DD */
+  usedAt: string;
+};
+
+export type RoomReviewListResponse = {
+  items: RoomReview[];
+  nextCursor: string | null;
+  total: number;
+  averageRating: number;
+};
+
+/** 하루 예약 가능 시간표. 30분 단위 칸 */
+export type RoomAvailability = {
+  date: string;
+  slots: Array<{
+    /** 칸 시작 시각 HH:mm */
+    start: string;
+    available: boolean;
+  }>;
+  /** 이 공간과 함께 빌릴 수 있는 공용 장비와 칸별 남은 수량 (slots와 같은 순서) */
+  equipment: Array<{
+    id: EquipmentId;
+    label: string;
+    pricePerHour: number;
+    remaining: number[];
+  }>;
 };

@@ -2,15 +2,14 @@
 
 import { useState } from "react";
 import { Chip, Icon } from "@/components/ui";
-import { EQUIPMENT_LABEL, findRegionLabel } from "../constants";
+import { findRegionLabel } from "../constants";
 import { useRoomFilters } from "../hooks/useRoomFilters";
 import { formatDateLabel, hasAnyFilter } from "../lib/filters";
 import { DateTimeFilterModal } from "./DateTimeFilterModal";
-import { EquipmentFilterModal } from "./EquipmentFilterModal";
 import { PeopleFilterModal } from "./PeopleFilterModal";
 import { RegionFilterModal } from "./RegionFilterModal";
 
-type Panel = "region" | "datetime" | "people" | "equipment" | null;
+type Panel = "region" | "datetime" | "people" | null;
 
 function summarize(labels: string[], fallback: string) {
   if (labels.length === 0) return fallback;
@@ -31,10 +30,6 @@ export function FilterBar() {
     ? `${formatDateLabel(filters.date)}${filters.start ? ` ${filters.start}~${filters.end}` : ""}`
     : "날짜 · 시간";
   const peopleLabel = filters.people ? `${filters.people}명 이상` : "인원";
-  const equipmentLabel = summarize(
-    filters.equipment.map((id) => EQUIPMENT_LABEL[id]),
-    "필수 장비",
-  );
   const anyFilter = hasAnyFilter({ ...filters, q: "" });
 
   return (
@@ -58,14 +53,6 @@ export function FilterBar() {
         </Chip>
         <Chip icon="users" dropdown selected={!!filters.people} onClick={() => setPanel("people")}>
           {peopleLabel}
-        </Chip>
-        <Chip
-          icon="device"
-          dropdown
-          selected={filters.equipment.length > 0}
-          onClick={() => setPanel("equipment")}
-        >
-          {equipmentLabel}
         </Chip>
         {anyFilter && (
           <button
@@ -105,16 +92,6 @@ export function FilterBar() {
           onClose={close}
           onApply={(people) => {
             setFilters({ people });
-            close();
-          }}
-        />
-      )}
-      {panel === "equipment" && (
-        <EquipmentFilterModal
-          initial={filters.equipment}
-          onClose={close}
-          onApply={(equipment) => {
-            setFilters({ equipment });
             close();
           }}
         />
