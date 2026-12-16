@@ -36,7 +36,7 @@ export function isSuspended(user: Pick<CurrentUser, "suspendedUntil">, now = new
   return !!user.suspendedUntil && new Date(user.suspendedUntil) > now;
 }
 
-/** PATCH /api/me 로 바꿀 수 있는 값 */
+/** PATCH /api/members/me 로 바꿀 수 있는 값 */
 export type UpdateMeInput = Partial<Pick<CurrentUser, "nickname" | "profileImageUrl" | "grade">>;
 
 export const NICKNAME_MIN = 2;

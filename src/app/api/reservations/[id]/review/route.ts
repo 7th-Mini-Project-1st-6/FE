@@ -1,11 +1,8 @@
 import { writeReview } from "@/features/reservations/server/reservation-repository";
 import { validateReview, type ReviewInput } from "@/features/reservations/types";
 
-/** POST /api/me/reservations/:id/review — 이용 완료 예약에 후기 쓰기 { rating, content } */
-export async function POST(
-  request: Request,
-  ctx: RouteContext<"/api/me/reservations/[id]/review">,
-) {
+/** POST /api/reservations/:id/review — 이용 완료 예약에 후기 쓰기 { rating, content } */
+export async function POST(request: Request, ctx: RouteContext<"/api/reservations/[id]/review">) {
   const { id } = await ctx.params;
   const body = (await request.json().catch(() => null)) as Partial<ReviewInput> | null;
   const invalid = validateReview(body ?? {});

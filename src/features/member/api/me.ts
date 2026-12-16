@@ -7,14 +7,14 @@ async function readError(res: Response) {
 
 /** 비로그인(401)이면 null */
 export async function fetchMe(): Promise<CurrentUser | null> {
-  const res = await fetch("/api/me");
+  const res = await fetch("/api/members/me");
   if (res.status === 401) return null;
   if (!res.ok) throw await readError(res);
   return res.json();
 }
 
 export async function updateMe(input: UpdateMeInput): Promise<CurrentUser> {
-  const res = await fetch("/api/me", {
+  const res = await fetch("/api/members/me", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),

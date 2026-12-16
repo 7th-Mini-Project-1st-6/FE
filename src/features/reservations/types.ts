@@ -22,7 +22,8 @@ export type Reservation = {
   start: string;
   end: string;
   people: number;
-  equipment: Array<{ id: EquipmentId; label: string; quantity: number }>;
+  /** 함께 빌린 공용 장비. 없으면 빈 배열 */
+  equipments: Array<{ id: EquipmentId; name: string; quantity: number }>;
   /** 실제 결제 금액 (원) */
   totalPrice: number;
   status: ReservationStatus;
@@ -57,6 +58,16 @@ export function validateReview(input: Partial<ReviewInput>): string | null {
   if (length > REVIEW_CONTENT_MAX) return `후기는 ${REVIEW_CONTENT_MAX}자까지 쓸 수 있어요.`;
   return null;
 }
+
+/** 예약 등록 요청 (POST /api/reservations). 장비 대여도 함께 보낸다 */
+export type ReservationInput = {
+  roomId: string;
+  date: string;
+  start: string;
+  end: string;
+  people: number;
+  equipments: Array<{ equipmentId: string; quantity: number }>;
+};
 
 export type ReservationTab = "upcoming" | "past" | "canceled";
 

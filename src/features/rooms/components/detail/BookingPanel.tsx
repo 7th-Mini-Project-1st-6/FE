@@ -9,11 +9,11 @@ import { isSuspended, NO_SHOW_LIMIT, SUSPEND_DAYS } from "@/features/member/type
 import { parseFilters } from "../../lib/filters";
 import type { RoomDetail } from "../../types";
 import { BookingForm } from "./booking/BookingForm";
-import { PaymentPendingModal } from "./booking/PaymentPendingModal";
+import { PaymentModal } from "./booking/PaymentModal";
 import type { BookingSummary } from "./booking/types";
 
 type Props = {
-  room: Pick<RoomDetail, "id" | "capacity" | "pricePerHour">;
+  room: Pick<RoomDetail, "id" | "name" | "branchName" | "capacity" | "pricePerHour">;
 };
 
 /**
@@ -54,7 +54,7 @@ export function BookingPanel({ room }: Props) {
   );
   const noticeText = notice && <p className="text-danger mt-2 text-xs">{notice}</p>;
   const modal = summary && (
-    <PaymentPendingModal summary={summary} onClose={() => setSummary(null)} />
+    <PaymentModal room={room} summary={summary} onClose={() => setSummary(null)} />
   );
 
   // 한 인스턴스가 모바일(하단 고정 바)과 PC(오른쪽 카드)를 CSS로 오간다.

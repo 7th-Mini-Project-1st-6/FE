@@ -51,10 +51,10 @@ export function ReservationCard({ reservation: r, onCancel, onReview }: Props) {
         </dd>
         <dt className="text-sub">인원</dt>
         <dd>{r.people}명</dd>
-        {r.equipment.length > 0 && (
+        {r.equipments.length > 0 && (
           <>
             <dt className="text-sub">대여 장비</dt>
-            <dd>{r.equipment.map((e) => `${e.label} ${e.quantity}개`).join(", ")}</dd>
+            <dd>{r.equipments.map((e) => `${e.name} ${e.quantity}개`).join(", ")}</dd>
           </>
         )}
         <dt className="text-sub">결제 금액</dt>

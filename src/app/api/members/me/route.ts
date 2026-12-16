@@ -3,7 +3,7 @@ import { isMemberGrade, validateNickname, type UpdateMeInput } from "@/features/
 
 const MAX_IMAGE_LENGTH = 3_000_000; // data URL 기준 약 2MB
 
-/** GET /api/me — 로그인한 회원 정보. 비로그인이면 401 */
+/** GET /api/members/me — 로그인한 회원 정보. 비로그인이면 401 */
 export async function GET() {
   const me = await getMe();
   if (!me) return Response.json({ message: "로그인이 필요해요." }, { status: 401 });
@@ -11,7 +11,7 @@ export async function GET() {
 }
 
 /**
- * PATCH /api/me — 닉네임 · 프로필 이미지 · 회원 등급 수정
+ * PATCH /api/members/me — 닉네임 · 프로필 이미지 · 회원 등급 수정
  * 등급은 지금 별도 정책 없이 바로 바뀐다 (정책은 추후 추가)
  */
 export async function PATCH(request: Request) {

@@ -1,5 +1,12 @@
 import "server-only";
-import { mockRoomDetail, mockRoomReviews, mockRooms } from "@/mocks/rooms";
+import {
+  mockRoomDetail,
+  mockRoomReviews,
+  mockRooms,
+  toRoomSummary,
+  type MockRoom,
+} from "@/mocks/rooms";
+import { confirmedFor, confirmedInBranch } from "@/features/reservations/server/reservation-store";
 import { listWrittenReviews } from "./written-reviews";
 import { hashString, shuffle } from "@/lib/random";
 import {
@@ -16,7 +23,6 @@ import type {
   RoomFilters,
   RoomListResponse,
   RoomReviewListResponse,
-  RoomSummary,
 } from "../types";
 
 /**
@@ -31,27 +37,43 @@ function toSlot(time: string) {
   return (h * 60 + m - OPEN_HOUR * 60) / SLOT_MINUTES;
 }
 
-/** 목업 예약 현황: 회의실·날짜·슬롯 해시로 약 30%를 예약된 것으로 본다 */
-function isBooked(roomId: string, date: string, slot: number) {
+/** 목업 예약 현황: 회의실·날짜·슬롯 해시로 약 30%를 다른 사람이 예약한 것으로 본다 */
+function isBookedByOthers(roomId: string, date: string, slot: number) {
   return hashString(`${roomId}|${date}|${slot}`) % 10 < 3;
 }
 
-function isAvailable(room: RoomSummary, filters: RoomFilters) {
+/** 예약 저장소의 확정 예약이 차지한 칸 */
+function reservedSlots(roomId: string, date: string) {
+  const taken = new Set<number>();
+  for (const r of confirmedFor(roomId, date)) {
+    for (let s = toSlot(r.start); s < toSlot(r.end); s++) taken.add(s);
+  }
+  return taken;
+}
+
+/** 칸이 찼는지: 목업의 다른 사람 예약 + 실제로 들어온 예약 */
+function bookedChecker(roomId: string, date: string) {
+  const reserved = reservedSlots(roomId, date);
+  return (slot: number) => reserved.has(slot) || isBookedByOthers(roomId, date, slot);
+}
+
+function isAvailable(room: MockRoom, filters: RoomFilters) {
   if (!filters.date) return true;
+  const isBooked = bookedChecker(room.id, filters.date);
   if (filters.start && filters.end) {
     for (let s = toSlot(filters.start); s < toSlot(filters.end); s++) {
-      if (isBooked(room.id, filters.date, s)) return false;
+      if (isBooked(s)) return false;
     }
     return true;
   }
   // 날짜만 고른 경우: 예약 가능한 30분 칸이 하나라도 있으면 가능
   for (let s = 0; s < SLOTS_PER_DAY; s++) {
-    if (!isBooked(room.id, filters.date, s)) return true;
+    if (!isBooked(s)) return true;
   }
   return false;
 }
 
-function matchesKeyword(room: RoomSummary, q: string) {
+function matchesKeyword(room: MockRoom, q: string) {
   if (!q) return true;
   const haystack =
     `${room.name} ${room.branchName} ${room.areaLabel} ${room.address}`.toLowerCase();
@@ -61,7 +83,7 @@ function matchesKeyword(room: RoomSummary, q: string) {
     .every((word) => haystack.includes(word));
 }
 
-function matches(room: RoomSummary, filters: RoomFilters) {
+function matches(room: MockRoom, filters: RoomFilters) {
   if (filters.regions.length) {
     const ok = filters.regions.some((id) => id === room.regionId || id === room.areaId);
     if (!ok) return false;
@@ -73,7 +95,7 @@ function matches(room: RoomSummary, filters: RoomFilters) {
 
 export async function searchRooms(
   filters: RoomFilters,
-  options: { cursor: string | null; seed: number | null },
+  options: { cursor: string | null; seed: number | null; size?: number | null },
 ): Promise<RoomListResponse> {
   // 0은 "seed 없음"과 헷갈리지 않게 1 이상으로 만든다
   const seed = options.seed ?? 1 + Math.floor(Math.random() * (2 ** 31 - 1));
@@ -83,8 +105,9 @@ export async function searchRooms(
     mockRooms.filter((room) => matches(room, filters)),
     seed,
   );
-  const items = filtered.slice(offset, offset + PAGE_SIZE);
-  const next = offset + PAGE_SIZE;
+  const size = options.size ?? PAGE_SIZE;
+  const items = filtered.slice(offset, offset + size).map(toRoomSummary);
+  const next = offset + size;
 
   return {
     items,
@@ -109,13 +132,14 @@ const REVIEW_PAGE_SIZE = 5;
 export async function getRoomReviews(
   id: string,
   cursor: string | null,
+  size: number | null = null,
 ): Promise<RoomReviewListResponse | null> {
   const room = mockRooms.find((r) => r.id === id);
   if (!room) return null;
   // 회원이 새로 쓴 후기를 맨 위에 둔다
   const all = [...listWrittenReviews(room.id), ...mockRoomReviews(room)];
   const offset = Math.max(0, Number(cursor) || 0);
-  const next = offset + REVIEW_PAGE_SIZE;
+  const next = offset + (size ?? REVIEW_PAGE_SIZE);
   const average = all.length ? all.reduce((sum, r) => sum + r.rating, 0) / all.length : 0;
   return {
     items: all.slice(offset, next),
@@ -136,19 +160,31 @@ export async function getRoomAvailability(
   const room = mockRooms.find((r) => r.id === id);
   if (!room) return null;
   const slots = TIME_OPTIONS.slice(0, SLOTS_PER_DAY);
+  const isBooked = bookedChecker(id, date);
+  // 같은 지점에서 이미 빌려 간 장비 수량 (칸별)
+  const rentedInBranch = confirmedInBranch(room.branchName, date);
+  const rented = (equipmentId: string, slot: number) =>
+    rentedInBranch
+      .filter((r) => toSlot(r.start) <= slot && slot < toSlot(r.end))
+      .reduce((sum, r) => sum + (r.equipments.find((e) => e.id === equipmentId)?.quantity ?? 0), 0);
   return {
     date,
-    slots: slots.map((start, slot) => ({ start, available: !isBooked(id, date, slot) })),
+    slots: slots.map((start, slot) => ({
+      start,
+      end: TIME_OPTIONS[slot + 1],
+      available: !isBooked(slot),
+    })),
     // 목업 재고: 지점 보유 2~3대, 칸마다 일부는 다른 예약이 빌려 간 것으로 본다
-    equipment: EQUIPMENT.filter((e) => room.equipment.includes(e.id)).map((e) => {
+    equipments: EQUIPMENT.filter((e) => room.equipment.includes(e.id)).map((e) => {
       const total = 2 + (hashString(`${room.branchName}|${e.id}`) % 2);
       return {
         id: e.id,
-        label: e.label,
+        name: e.label,
         pricePerHour: e.pricePerHour,
         remaining: slots.map((_, slot) => {
           const r = hashString(`${room.branchName}|${e.id}|${date}|${slot}`) % 8;
-          return r === 0 ? 0 : r === 1 ? total - 1 : total;
+          const base = r === 0 ? 0 : r === 1 ? total - 1 : total;
+          return Math.max(0, base - rented(e.id, slot));
         }),
       };
     }),

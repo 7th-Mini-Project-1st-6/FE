@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui";
 import { BOOKING_RULES, REFUND_RULES } from "@/lib/policy";
-import { EQUIPMENT_LABEL, EQUIPMENT_PRICE } from "../../constants";
 import type { RoomDetail } from "../../types";
 
 function InfoSection({ title, children }: { title: string; children: ReactNode }) {
@@ -54,18 +53,16 @@ export function RoomInfoTab({ room }: { room: RoomDetail }) {
       </InfoSection>
 
       <InfoSection title="대여 가능 장비">
-        {room.equipment.length > 0 ? (
+        {room.equipments.length > 0 ? (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {room.equipment.map((id) => (
+            {room.equipments.map((e) => (
               <li
-                key={id}
+                key={e.id}
                 className="bg-surface flex items-center gap-2 rounded-xl px-3 py-3 text-sm"
               >
                 <Icon name="device" size={18} className="text-accent" />
-                <span className="flex-1">{EQUIPMENT_LABEL[id]}</span>
-                <span className="text-sub text-xs">
-                  {EQUIPMENT_PRICE[id].toLocaleString()}원/시간
-                </span>
+                <span className="flex-1">{e.name}</span>
+                <span className="text-sub text-xs">{e.pricePerHour.toLocaleString()}원/시간</span>
               </li>
             ))}
           </ul>
