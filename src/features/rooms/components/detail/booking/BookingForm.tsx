@@ -114,9 +114,9 @@ export function BookingForm({ room, initial, onPay }: Props) {
   // 장비는 고른 시간 내내 남아 있어야 빌릴 수 있다 → 칸별 남은 수량의 최솟값
   const equipmentOptions: EquipmentOption[] | null =
     rangeValid && availability.data
-      ? availability.data.equipment.map((e) => ({
+      ? availability.data.equipments.map((e) => ({
           id: e.id,
-          label: e.label,
+          label: e.name,
           pricePerHour: e.pricePerHour,
           available: Math.min(...e.remaining.slice(startIndex!, endIndex! + 1)),
         }))

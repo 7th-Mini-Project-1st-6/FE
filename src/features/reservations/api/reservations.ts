@@ -15,23 +15,23 @@ export async function fetchMyReservations(
   tab: ReservationTab,
   cursor: string | null,
 ): Promise<ReservationListResponse> {
-  const params = new URLSearchParams({ tab });
+  const params = new URLSearchParams({ status: tab });
   if (cursor) params.set("cursor", cursor);
-  const res = await fetch(`/api/me/reservations?${params}`);
+  const res = await fetch(`/api/reservations/me?${params}`);
   if (!res.ok) throw await readError(res);
   return res.json();
 }
 
 export async function cancelReservation(id: string): Promise<Reservation> {
-  const res = await fetch(`/api/me/reservations/${encodeURIComponent(id)}/cancel`, {
-    method: "POST",
+  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/cancel`, {
+    method: "PATCH",
   });
   if (!res.ok) throw await readError(res);
   return res.json();
 }
 
 export async function submitReview(id: string, input: ReviewInput): Promise<Reservation> {
-  const res = await fetch(`/api/me/reservations/${encodeURIComponent(id)}/review`, {
+  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/review`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),

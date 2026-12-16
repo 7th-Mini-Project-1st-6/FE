@@ -21,17 +21,35 @@ type ModalProps = {
 export function Modal({ open, onClose, title, children, footer, className }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
+  // 화면 정리 때 닫은 것인지. 이때 나는 close 이벤트는 부모의 onClose로 넘기지 않는다
+  const silentClose = useRef(false);
+
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
+    // 화면을 떠나면(언마운트, 또는 이동 후 이전 화면이 숨겨질 때) 열린 dialog를 닫는다.
+    // 닫지 않으면 숨은 화면의 모달이 최상위 레이어에 남아 새 화면을 클릭할 수 없다.
+    // 다시 보이면 이 effect가 다시 돌면서 열린다.
+    return () => {
+      if (dialog.open) {
+        silentClose.current = true;
+        dialog.close();
+      }
+    };
   }, [open]);
 
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={() => {
+        if (silentClose.current) {
+          silentClose.current = false;
+          return;
+        }
+        onClose();
+      }}
       onCancel={(e) => {
         // ESC도 부모의 onClose로 넘긴다. 닫을지는 부모가 정한다 (작성 중 확인 등)
         e.preventDefault();

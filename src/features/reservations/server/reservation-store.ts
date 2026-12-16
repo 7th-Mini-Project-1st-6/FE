@@ -60,7 +60,7 @@ function seed(): Reservation[] {
       start: toTime(p.start),
       end: toTime(p.start + p.hours),
       people: Math.min(room.capacity, 2 + (h % 4)),
-      equipment: rented.map((e) => ({ id: e.id, label: e.label, quantity: 1 })),
+      equipments: rented.map((e) => ({ id: e.id, name: e.label, quantity: 1 })),
       totalPrice,
       status: p.status,
       canceledAt: canceled ? new Date(`${addDays(date, -3)}T12:00:00`).toISOString() : null,

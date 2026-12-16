@@ -22,7 +22,8 @@ export type Reservation = {
   start: string;
   end: string;
   people: number;
-  equipment: Array<{ id: EquipmentId; label: string; quantity: number }>;
+  /** 함께 빌린 공용 장비. 없으면 빈 배열 */
+  equipments: Array<{ id: EquipmentId; name: string; quantity: number }>;
   /** 실제 결제 금액 (원) */
   totalPrice: number;
   status: ReservationStatus;

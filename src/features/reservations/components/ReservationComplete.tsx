@@ -19,7 +19,7 @@ function formatDateTime(d: Date) {
 }
 
 const linkBase =
-  "inline-flex h-12 flex-1 items-center justify-center rounded-lg px-5 text-base font-semibold transition";
+  "inline-flex h-12 items-center sm:flex-1 justify-center rounded-lg px-5 text-base font-semibold transition";
 
 /** 취소 안내 한 줄 (운영 정책 7장) */
 function cancelNotice(r: Reservation) {
@@ -100,8 +100,8 @@ export function ReservationComplete({ id }: { id: string }) {
           <dd>{r.people}명</dd>
           <dt className="text-sub">대여 장비</dt>
           <dd>
-            {r.equipment.length
-              ? r.equipment.map((e) => `${e.label} ${e.quantity}개`).join(", ")
+            {r.equipments.length
+              ? r.equipments.map((e) => `${e.name} ${e.quantity}개`).join(", ")
               : "없음"}
           </dd>
           <dt className="text-sub">결제 금액</dt>

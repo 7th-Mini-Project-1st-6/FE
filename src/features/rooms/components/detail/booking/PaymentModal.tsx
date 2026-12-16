@@ -55,7 +55,13 @@ export function PaymentModal({
         people: summary.people,
         equipments: summary.equipment.map((e) => ({ equipmentId: e.id, quantity: e.quantity })),
       },
-      { onSuccess: (reservation) => router.push(`/reservations/${reservation.id}/complete`) },
+      {
+        onSuccess: (reservation) => {
+          // 팝업을 닫고 이동한다 (뒤로 가기로 돌아왔을 때 결제 팝업이 다시 뜨지 않게)
+          onClose();
+          router.push(`/reservations/${reservation.id}/complete`);
+        },
+      },
     );
   }
 

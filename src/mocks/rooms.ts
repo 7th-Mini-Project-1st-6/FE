@@ -1,5 +1,8 @@
 import { EQUIPMENT, REGION_GROUPS, type EquipmentId } from "@/features/rooms/constants";
 import type { RoomDetail, RoomReview, RoomSummary } from "@/features/rooms/types";
+
+/** 목업 회의실: API 목록 항목 + 빌릴 수 있는 장비 (상세 · 시간표 응답에서 쓴다) */
+export type MockRoom = RoomSummary & { equipment: EquipmentId[] };
 import { hashString, seededRandom } from "@/lib/random";
 
 const BRANCH_SUFFIX = ["역점", "센터점", "2호점", "타워점"];
@@ -12,9 +15,9 @@ function pickBranchName(areaLabel: string, index: number) {
 }
 
 /** 지역마다 지점 1~3개, 지점마다 회의실 2~4개를 만든다 (항상 같은 결과) */
-function generateRooms(): RoomSummary[] {
+function generateRooms(): MockRoom[] {
   const rand = seededRandom(20261215);
-  const rooms: RoomSummary[] = [];
+  const rooms: MockRoom[] = [];
 
   for (const group of REGION_GROUPS) {
     for (const area of group.areas) {
@@ -49,7 +52,14 @@ function generateRooms(): RoomSummary[] {
   return rooms;
 }
 
-export const mockRooms: RoomSummary[] = generateRooms();
+export const mockRooms: MockRoom[] = generateRooms();
+
+/** API 목록 항목 모양으로 (목업 전용 필드를 뺀다) */
+export function toRoomSummary(room: MockRoom): RoomSummary {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { equipment, ...summary } = room;
+  return summary;
+}
 
 const DESCRIPTIONS = [
   "역에서 가까워 외부 손님과 미팅하기 좋은 회의실이에요. 창이 넓어 낮에는 자연광이 잘 들어와요.",
@@ -64,16 +74,21 @@ const RULES = [
 ];
 
 /** 상세 정보 목업. 목록 데이터에 상세 항목을 붙인다 */
-export function mockRoomDetail(room: RoomSummary): RoomDetail {
+export function mockRoomDetail(room: MockRoom): RoomDetail {
   const h = hashString(room.id);
   return {
-    ...room,
+    ...toRoomSummary(room),
     // 사진은 관리자가 올린다. 목업에는 사진이 없어 자리 표시로 보인다
     images: [],
     description: DESCRIPTIONS[h % DESCRIPTIONS.length],
     openTime: "09:00",
     closeTime: "21:00",
     rules: RULES,
+    equipments: EQUIPMENT.filter((e) => room.equipment.includes(e.id)).map((e) => ({
+      id: e.id,
+      name: e.label,
+      pricePerHour: e.pricePerHour,
+    })),
   };
 }
 

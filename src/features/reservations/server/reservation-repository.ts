@@ -30,6 +30,7 @@ const byStartAsc = (a: Reservation, b: Reservation) =>
 export async function listMyReservations(
   tab: ReservationTab,
   cursor: string | null,
+  size: number | null = null,
 ): Promise<ReservationListResponse> {
   const list = all();
   const filtered =
@@ -41,7 +42,7 @@ export async function listMyReservations(
             .sort((a, b) => byStartAsc(b, a))
         : list.filter((r) => r.status === "CANCELED").sort((a, b) => byStartAsc(b, a));
   const offset = Math.max(0, Number(cursor) || 0);
-  const next = offset + PAGE_SIZE;
+  const next = offset + (size ?? PAGE_SIZE);
   return {
     items: filtered.slice(offset, next),
     nextCursor: next < filtered.length ? String(next) : null,
@@ -141,19 +142,19 @@ export async function createReservation(
   }
 
   const hours = ((to - from) * SLOT_MINUTES) / 60;
-  const rentals: Reservation["equipment"] = [];
+  const rentals: Reservation["equipments"] = [];
   let equipmentPrice = 0;
   for (const { equipmentId, quantity } of input.equipments ?? []) {
-    const stock = availability.equipment.find((e) => e.id === equipmentId);
+    const stock = availability.equipments.find((e) => e.id === equipmentId);
     if (!stock) return fail(400, "이 공간에서 빌릴 수 없는 장비가 있어요.");
     if (!Number.isInteger(quantity) || quantity < 1) {
       return fail(400, "장비 수량을 다시 골라 주세요.");
     }
     const available = Math.min(...range.map((i) => stock.remaining[i]));
     if (quantity > available) {
-      return fail(409, `${stock.label}는 이 시간에 ${available}개까지 빌릴 수 있어요.`);
+      return fail(409, `${stock.name}는 이 시간에 ${available}개까지 빌릴 수 있어요.`);
     }
-    rentals.push({ id: stock.id, label: stock.label, quantity });
+    rentals.push({ id: stock.id, name: stock.name, quantity });
     equipmentPrice += stock.pricePerHour * quantity * hours;
   }
 
@@ -179,7 +180,7 @@ export async function createReservation(
     start: input.start,
     end: input.end,
     people: input.people,
-    equipment: rentals,
+    equipments: rentals,
     totalPrice: room.pricePerHour * hours + equipmentPrice,
     status: "CONFIRMED",
     canceledAt: null,
