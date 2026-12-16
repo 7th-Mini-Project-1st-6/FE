@@ -43,6 +43,27 @@ export function validateEmailAddress(email: string): {
   return { valid: true };
 }
 
+export function normalizeAndValidatePhone(rawPhone: string): {
+  valid: boolean;
+  phone?: string;
+  error?: string;
+} {
+  const digits = rawPhone.replace(/\D/g, "");
+  if (!/^01[016789]\d{7,8}$/.test(digits)) {
+    return {
+      valid: false,
+      error: "올바른 휴대폰 번호(예: 010-1234-5678)를 입력해 주세요.",
+    };
+  }
+
+  const formatted =
+    digits.length === 11
+      ? `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`
+      : `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+
+  return { valid: true, phone: formatted };
+}
+
 const globalForUsers = globalThis as typeof globalThis & {
   __meetroomUsers?: StoredUser[];
 };
@@ -77,19 +98,37 @@ export function findUserById(id: string): StoredUser | undefined {
   return users.find((u) => u.id === id);
 }
 
+export function findUserByEmailAndPhone(
+  email: string,
+  formattedPhone: string
+): StoredUser | undefined {
+  const normalizedEmail = email.trim().toLowerCase();
+  return users.find(
+    (u) =>
+      u.email.toLowerCase() === normalizedEmail &&
+      (u.phone ?? "") === formattedPhone
+  );
+}
+
 export async function createUser(input: {
   username: string;
   password: string;
   name: string;
   email: string;
+  phone: string;
 }): Promise<{ ok: true; user: StoredUser } | { ok: false; error: string }> {
   const username = input.username.trim();
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
 
   const emailCheck = validateEmailAddress(email);
+  const phoneCheck = normalizeAndValidatePhone(input.phone);
   if (!emailCheck.valid) {
     return { ok: false, error: emailCheck.error || "이메일이 올바르지 않습니다." };
+  }
+
+  if (!phoneCheck.valid || !phoneCheck.phone) {
+    return { ok: false, error: phoneCheck.error || "전화번호가 올바르지 않습니다." };
   }
 
   if (findUserByUsername(username)) {
@@ -107,7 +146,7 @@ export async function createUser(input: {
     name,
     nickname: name, // 가입 시 입력한 이름을 기본 닉네임으로 사용 (마이페이지에서 수정 가능)
     email,
-    phone: null,
+    phone: phoneCheck.phone,
     profileImageUrl: null,
     grade: "BASIC",
     noShowCount: 0,
@@ -117,6 +156,31 @@ export async function createUser(input: {
 
   users.push(newUser);
   return { ok: true, user: newUser };
+}
+
+export async function resetPasswordByEmailAndPhone(input: {
+  email: string;
+  phone: string;
+  newPassword: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const phoneCheck = normalizeAndValidatePhone(input.phone);
+  if (!phoneCheck.valid || !phoneCheck.phone) {
+    return {
+      ok: false,
+      error: phoneCheck.error || "올바른 전화번호를 입력해 주세요.",
+    };
+  }
+
+  const user = findUserByEmailAndPhone(input.email, phoneCheck.phone);
+  if (!user) {
+    return {
+      ok: false,
+      error: "입력하신 이메일과 전화번호가 일치하는 계정을 찾을 수 없습니다.",
+    };
+  }
+
+  user.passwordHash = await bcrypt.hash(input.newPassword, 10);
+  return { ok: true };
 }
 
 export async function verifyUserCredentials(
