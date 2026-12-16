@@ -1,3 +1,4 @@
+import { requireLogin } from "@/features/member/server/require-login";
 import { createReservation } from "@/features/reservations/server/reservation-repository";
 import type { ReservationInput } from "@/features/reservations/types";
 
@@ -7,6 +8,8 @@ import type { ReservationInput } from "@/features/reservations/types";
  * 결제는 아직 목업이라 등록되면 바로 확정된다.
  */
 export async function POST(request: Request) {
+  const unauthorized = await requireLogin();
+  if (unauthorized) return unauthorized;
   const body = (await request.json().catch(() => null)) as Partial<ReservationInput> | null;
   if (
     !body ||
