@@ -58,6 +58,16 @@ export function validateReview(input: Partial<ReviewInput>): string | null {
   return null;
 }
 
+/** 예약 등록 요청 (POST /api/reservations). 장비 대여도 함께 보낸다 */
+export type ReservationInput = {
+  roomId: string;
+  date: string;
+  start: string;
+  end: string;
+  people: number;
+  equipments: Array<{ equipmentId: string; quantity: number }>;
+};
+
 export type ReservationTab = "upcoming" | "past" | "canceled";
 
 export const RESERVATION_TABS: Array<{ id: ReservationTab; label: string }> = [

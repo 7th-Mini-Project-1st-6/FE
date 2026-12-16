@@ -1,4 +1,10 @@
-import type { Reservation, ReservationListResponse, ReservationTab, ReviewInput } from "../types";
+import type {
+  Reservation,
+  ReservationInput,
+  ReservationListResponse,
+  ReservationTab,
+  ReviewInput,
+} from "../types";
 
 async function readError(res: Response) {
   const body = await res.json().catch(() => null);
@@ -31,5 +37,31 @@ export async function submitReview(id: string, input: ReviewInput): Promise<Rese
     body: JSON.stringify(input),
   });
   if (!res.ok) throw await readError(res);
+  return res.json();
+}
+
+/** 예약 등록. 실패하면 서버 메시지와 상태 코드를 담은 에러 */
+export class ReservationError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+export async function createReservation(input: ReservationInput): Promise<Reservation> {
+  const res = await fetch("/api/reservations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
+  return res.json();
+}
+
+export async function fetchReservation(id: string): Promise<Reservation> {
+  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`);
+  if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
   return res.json();
 }

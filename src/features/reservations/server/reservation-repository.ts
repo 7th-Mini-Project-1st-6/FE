@@ -1,18 +1,20 @@
 import "server-only";
 import { getMe } from "@/features/member/server/member-repository";
-import { EQUIPMENT } from "@/features/rooms/constants";
+import { isSuspended } from "@/features/member/types";
+import { SLOT_MINUTES, TIME_OPTIONS } from "@/features/rooms/constants";
+import { bookableDateRange, MAX_BOOKING_SLOTS } from "@/features/rooms/lib/filters";
+import { getRoomAvailability, getRoomDetail } from "@/features/rooms/server/room-repository";
 import { addWrittenReview } from "@/features/rooms/server/written-reviews";
-import { addDays, toDateString } from "@/lib/date";
-import { hashString } from "@/lib/random";
-import { mockRooms } from "@/mocks/rooms";
+import { isValidDateString } from "@/lib/date";
 import { getCancelInfo, reservationTimes } from "../policy";
 import type {
   Reservation,
+  ReservationInput,
   ReservationListResponse,
-  ReservationStatus,
   ReservationTab,
   ReviewInput,
 } from "../types";
+import { all, nextReservationId } from "./reservation-store";
 
 /**
  * 로그인한 회원의 예약 (서버 전용).
@@ -21,75 +23,6 @@ import type {
  */
 
 const PAGE_SIZE = 8;
-
-const store = globalThis as unknown as { __meetroomReservations?: Reservation[] };
-
-/** 오늘 기준 상대 날짜로 목업 예약을 만든다: 이용 예정 · 이용 완료 · 노쇼 · 취소 */
-function seed(): Reservation[] {
-  const today = toDateString(new Date());
-  const plan: Array<{ day: number; start: number; hours: number; status: ReservationStatus }> = [
-    { day: 0, start: 19, hours: 1.5, status: "CONFIRMED" },
-    { day: 1, start: 10, hours: 2, status: "CONFIRMED" },
-    { day: 2, start: 14, hours: 1, status: "CONFIRMED" },
-    { day: 4, start: 9.5, hours: 3, status: "CONFIRMED" },
-    { day: 6, start: 13, hours: 2, status: "CONFIRMED" },
-    { day: 9, start: 16, hours: 0.5, status: "CONFIRMED" },
-    { day: 12, start: 11, hours: 5, status: "CONFIRMED" },
-    ...Array.from({ length: 14 }, (_, i) => ({
-      day: -(i * 2 + 1),
-      start: 9 + (i % 8),
-      hours: 1 + (i % 3) * 0.5,
-      status: (i === 3 || i === 9 ? "NO_SHOW" : "COMPLETED") as ReservationStatus,
-    })),
-    { day: 3, start: 15, hours: 2, status: "CANCELED" },
-    { day: -2, start: 10, hours: 1, status: "CANCELED" },
-    { day: -8, start: 18, hours: 2, status: "CANCELED" },
-  ];
-
-  return plan.map((p, i) => {
-    const room = mockRooms[(i * 7) % mockRooms.length];
-    const date = addDays(today, p.day);
-    const h = hashString(`${room.id}|${date}`);
-    const rentable = EQUIPMENT.filter((e) => room.equipment.includes(e.id));
-    const rented = h % 3 === 0 && rentable.length ? [rentable[h % rentable.length]] : [];
-    const equipmentPrice = rented.reduce((sum, e) => sum + e.pricePerHour * p.hours, 0);
-    const toTime = (hour: number) =>
-      `${String(Math.floor(hour)).padStart(2, "0")}:${hour % 1 ? "30" : "00"}`;
-    const totalPrice = room.pricePerHour * p.hours + equipmentPrice;
-    const canceled = p.status === "CANCELED";
-    return {
-      id: `R${date.replaceAll("-", "")}-${String(100 + i)}`,
-      room: {
-        id: room.id,
-        name: room.name,
-        branchName: room.branchName,
-        floor: room.floor,
-        address: room.address,
-      },
-      date,
-      start: toTime(p.start),
-      end: toTime(p.start + p.hours),
-      people: Math.min(room.capacity, 2 + (h % 4)),
-      equipment: rented.map((e) => ({ id: e.id, label: e.label, quantity: 1 })),
-      totalPrice,
-      status: p.status,
-      canceledAt: canceled ? new Date(`${addDays(date, -3)}T12:00:00`).toISOString() : null,
-      refundAmount: canceled ? (i % 2 ? totalPrice : 0) : null,
-      // 오래된 이용 완료 예약 몇 개는 이미 후기를 쓴 상태로 둔다
-      reviewed: p.status === "COMPLETED" && p.day <= -15 && i % 2 === 0,
-    };
-  });
-}
-
-function all(): Reservation[] {
-  store.__meetroomReservations ??= seed();
-  // 확정 예약은 끝나는 시각이 지나면 이용 완료로 본다 (체크인 기능은 아직 없음)
-  const now = new Date();
-  for (const r of store.__meetroomReservations) {
-    if (r.status === "CONFIRMED" && reservationTimes(r).endAt <= now) r.status = "COMPLETED";
-  }
-  return store.__meetroomReservations;
-}
 
 const byStartAsc = (a: Reservation, b: Reservation) =>
   `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`);
@@ -150,4 +83,109 @@ export async function writeReview(id: string, input: ReviewInput): Promise<Revie
   });
   r.reviewed = true;
   return { ok: true, reservation: r };
+}
+
+/** 내 예약 한 건. 없으면 null (다른 회원 예약도 null) */
+export async function getMyReservation(id: string): Promise<Reservation | null> {
+  return all().find((r) => r.id === id) ?? null;
+}
+
+export type CreateResult =
+  | { ok: true; reservation: Reservation }
+  | { ok: false; status: 400 | 403 | 404 | 409; message: string };
+
+const fail = (status: 400 | 403 | 404 | 409, message: string): CreateResult => ({
+  ok: false,
+  status,
+  message,
+});
+
+/**
+ * 예약 등록 (운영 정책 v1.2). 결제는 아직 목업이라 등록하면 바로 확정(CONFIRMED)된다.
+ * 금액은 화면이 보낸 값이 아니라 서버에서 다시 계산한다.
+ */
+export async function createReservation(
+  input: ReservationInput,
+  now = new Date(),
+): Promise<CreateResult> {
+  const room = await getRoomDetail(input.roomId);
+  if (!room) return fail(404, "공간을 찾을 수 없어요.");
+
+  const me = await getMe();
+  if (me && isSuspended(me, now)) {
+    return fail(403, "노쇼 누적으로 이용이 정지돼 신규 예약을 할 수 없어요.");
+  }
+
+  // 날짜 · 시간 규칙
+  const { min, max } = bookableDateRange(now);
+  if (!isValidDateString(input.date) || input.date < min || input.date > max) {
+    return fail(400, "오늘부터 14일 뒤까지만 예약할 수 있어요.");
+  }
+  const from = TIME_OPTIONS.indexOf(input.start);
+  const to = TIME_OPTIONS.indexOf(input.end);
+  if (from < 0 || to < 0 || to <= from) return fail(400, "이용 시간을 다시 골라 주세요.");
+  if (to - from > MAX_BOOKING_SLOTS) return fail(400, "1회 예약은 최대 5시간까지 할 수 있어요.");
+  if (reservationTimes(input).startAt <= now) {
+    return fail(400, "이미 시작한 시간은 예약할 수 없어요.");
+  }
+  if (!Number.isInteger(input.people) || input.people < 1 || input.people > room.capacity) {
+    return fail(400, `인원은 1~${room.capacity}명으로 골라 주세요.`);
+  }
+
+  // 시간표 · 장비 재고 (다른 사람 예약 포함)
+  const availability = await getRoomAvailability(room.id, input.date);
+  if (!availability) return fail(404, "공간을 찾을 수 없어요.");
+  const range = Array.from({ length: to - from }, (_, k) => from + k);
+  if (!range.every((i) => availability.slots[i]?.available)) {
+    return fail(409, "방금 다른 예약이 들어온 시간이에요. 시간을 다시 골라 주세요.");
+  }
+
+  const hours = ((to - from) * SLOT_MINUTES) / 60;
+  const rentals: Reservation["equipment"] = [];
+  let equipmentPrice = 0;
+  for (const { equipmentId, quantity } of input.equipments ?? []) {
+    const stock = availability.equipment.find((e) => e.id === equipmentId);
+    if (!stock) return fail(400, "이 공간에서 빌릴 수 없는 장비가 있어요.");
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      return fail(400, "장비 수량을 다시 골라 주세요.");
+    }
+    const available = Math.min(...range.map((i) => stock.remaining[i]));
+    if (quantity > available) {
+      return fail(409, `${stock.label}는 이 시간에 ${available}개까지 빌릴 수 있어요.`);
+    }
+    rentals.push({ id: stock.id, label: stock.label, quantity });
+    equipmentPrice += stock.pricePerHour * quantity * hours;
+  }
+
+  // 내 다른 예약과 겹치는지
+  const { startAt, endAt } = reservationTimes(input);
+  const overlap = all().some((r) => {
+    if (r.status !== "CONFIRMED") return false;
+    const t = reservationTimes(r);
+    return t.startAt < endAt && startAt < t.endAt;
+  });
+  if (overlap) return fail(409, "같은 시간에 이미 다른 예약이 있어요.");
+
+  const reservation: Reservation = {
+    id: nextReservationId(input.date),
+    room: {
+      id: room.id,
+      name: room.name,
+      branchName: room.branchName,
+      floor: room.floor,
+      address: room.address,
+    },
+    date: input.date,
+    start: input.start,
+    end: input.end,
+    people: input.people,
+    equipment: rentals,
+    totalPrice: room.pricePerHour * hours + equipmentPrice,
+    status: "CONFIRMED",
+    canceledAt: null,
+    refundAmount: null,
+    reviewed: false,
+  };
+  all().push(reservation);
+  return { ok: true, reservation };
 }
