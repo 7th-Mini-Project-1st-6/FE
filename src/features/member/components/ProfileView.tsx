@@ -6,12 +6,14 @@ import { Avatar, Button, EmptyState, Skeleton } from "@/components/ui";
 import { formatCredit } from "@/lib/credit";
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import { GradeBadge } from "./GradeBadge";
-import { GradeChangeModal } from "./GradeChangeModal";
+import { ChargeCreditModal } from "./ChargeCreditModal";
+import { CreditHistory } from "./CreditHistory";
+import { ProModal, proDaysLeft } from "./ProModal";
 import { ProfileEditModal } from "./ProfileEditModal";
 import { ProfileSection } from "./ProfileSection";
 import { UsageStatus } from "./UsageStatus";
 
-type Panel = "edit" | "grade" | null;
+type Panel = "edit" | "pro" | "charge" | null;
 
 /** 마이페이지 > 내 프로필 본문 */
 export function ProfileView() {
@@ -83,25 +85,35 @@ export function ProfileView() {
           <dt className="text-sub">회원등급</dt>
           <dd>
             <GradeBadge grade={user.grade} />
+            {user.grade === "PRO" && user.proUntil && (
+              <span className="text-sub ml-2 text-xs">{proDaysLeft(user.proUntil)}일 남음</span>
+            )}
             <button
               type="button"
-              onClick={() => setPanel("grade")}
+              onClick={() => setPanel("pro")}
               className="text-sub hover:text-text mt-1.5 block text-xs underline underline-offset-2"
             >
-              변경하기
+              {user.grade === "PRO" ? "Pro 기간 보기" : "Pro 신청하기"}
             </button>
           </dd>
         </dl>
       </section>
 
       <ProfileSection title="크레딧">
-        <p className="text-2xl font-bold tabular-nums">
-          {typeof user.creditBalance === "number" ? formatCredit(user.creditBalance) : "-"}
-        </p>
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-2xl font-bold tabular-nums">
+            {typeof user.creditBalance === "number" ? formatCredit(user.creditBalance) : "-"}
+          </p>
+          <Button size="sm" onClick={() => setPanel("charge")}>
+            충전하기
+          </Button>
+        </div>
         <p className="text-sub mt-1 text-sm leading-6">
           회의실 · 장비 요금을 크레딧으로 결제해요 (1크레딧 = 1원). 시작 24시간 이상 전에 취소하면
           결제한 크레딧을 모두 돌려받아요.
         </p>
+        <h3 className="mt-6 mb-1 text-sm font-semibold">최근 내역</h3>
+        <CreditHistory />
       </ProfileSection>
 
       <ProfileSection title="이용 상태">
@@ -109,9 +121,8 @@ export function ProfileView() {
       </ProfileSection>
 
       {panel === "edit" && <ProfileEditModal user={user} onClose={() => setPanel(null)} />}
-      {panel === "grade" && (
-        <GradeChangeModal current={user.grade} onClose={() => setPanel(null)} />
-      )}
+      {panel === "pro" && <ProModal user={user} onClose={() => setPanel(null)} />}
+      {panel === "charge" && <ChargeCreditModal onClose={() => setPanel(null)} />}
     </div>
   );
 }

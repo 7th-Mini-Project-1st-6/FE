@@ -4,6 +4,18 @@ import { getSession } from "@/lib/session";
 import { findUserById, toCurrentUser, updateStoredUser } from "@/lib/users";
 import type { CurrentUser, UpdateMeInput } from "../types";
 import { creditOf } from "./credit-store";
+import { clearPro, proUntilOf } from "./pro-store";
+
+/** 크레딧 잔액 · Pro 기간을 붙인다. Pro 기간이 지났으면 여기서 Basic 으로 돌린다 */
+function withWallet(user: CurrentUser, now = new Date()): CurrentUser {
+  let proUntil = proUntilOf(user.id);
+  if (proUntil && new Date(proUntil) <= now) {
+    clearPro(user.id);
+    proUntil = null;
+    if (user.grade === "PRO") user = updateStoredUser(user.id, { grade: "BASIC" }) ?? user;
+  }
+  return { ...user, proUntil, creditBalance: creditOf(user.id) };
+}
 
 /**
  * 로그인한 회원 정보 (서버 전용).
@@ -25,7 +37,7 @@ export async function getMe(): Promise<CurrentUser | null> {
   const user = findUserById(session.userId);
   if (!user) return null;
 
-  return { ...toCurrentUser(user), creditBalance: creditOf(user.id) };
+  return withWallet(toCurrentUser(user));
 }
 
 export async function updateMe(input: UpdateMeInput): Promise<CurrentUser | null> {
@@ -33,5 +45,5 @@ export async function updateMe(input: UpdateMeInput): Promise<CurrentUser | null
   if (!session) return null;
 
   const updated = updateStoredUser(session.userId, input);
-  return updated && { ...updated, creditBalance: creditOf(updated.id) };
+  return updated && withWallet(updated);
 }

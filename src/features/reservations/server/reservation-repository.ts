@@ -75,7 +75,8 @@ export async function cancelMyReservation(id: string): Promise<CancelResult | nu
   const info = getCancelInfo(r);
   if (!info.cancellable) return { ok: false, message: info.reason };
   const me = await getMe();
-  if (me && info.refund > 0) restoreCredit(me.id, info.refund);
+  if (me && info.refund > 0)
+    restoreCredit(me.id, info.refund, `${r.room.name} 예약 취소 (${r.id})`);
   r.status = "CANCELED";
   r.canceledAt = new Date().toISOString();
   r.refundAmount = info.refund;
@@ -312,7 +313,7 @@ export async function payReservation(id: string, now = new Date()): Promise<PayR
 
   const me = await getMe();
   if (!me) return fail(403, "로그인이 필요해요.");
-  if (!deductCredit(me.id, r.totalPrice)) {
+  if (!deductCredit(me.id, r.totalPrice, "PAYMENT", `${r.room.name} 예약 결제 (${r.id})`)) {
     return fail(
       409,
       `보유 크레딧이 부족해요. (필요 ${formatCredit(r.totalPrice)}, 보유 ${formatCredit(me.creditBalance ?? 0)})`,
