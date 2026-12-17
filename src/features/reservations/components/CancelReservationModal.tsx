@@ -1,13 +1,14 @@
 "use client";
 
 import { Button, Modal } from "@/components/ui";
+import { formatCredit } from "@/lib/credit";
 import { formatLongDate } from "@/lib/date";
 import { REFUND_RULES } from "@/lib/policy";
 import { useCancelReservation } from "../hooks/useCancelReservation";
 import { getCancelInfo } from "../policy";
 import type { Reservation } from "../types";
 
-/** 취소할 예약과 환불 예정 금액을 보여 주고 한 번 더 확인받는다 */
+/** 취소할 예약과 돌려받을 크레딧을 보여 주고 한 번 더 확인받는다 */
 export function CancelReservationModal({
   reservation: r,
   onClose,
@@ -47,16 +48,20 @@ export function CancelReservationModal({
           </p>
         </div>
 
-        {info.cancellable ? (
+        {info.cancellable && !info.paid ? (
+          <p className="bg-surface text-sub rounded-xl px-4 py-3 text-sm">
+            아직 결제하지 않은 예약이라 취소해도 빠지는 크레딧이 없어요.
+          </p>
+        ) : info.cancellable ? (
           <dl className="bg-surface space-y-1.5 rounded-xl px-4 py-3 text-sm">
             <div className="flex justify-between">
-              <dt className="text-sub">결제 금액</dt>
-              <dd className="tabular-nums">{r.totalPrice.toLocaleString()}원</dd>
+              <dt className="text-sub">결제한 크레딧</dt>
+              <dd className="tabular-nums">{formatCredit(r.totalPrice)}</dd>
             </div>
             <div className="flex justify-between text-base font-bold">
-              <dt>환불 예정 금액</dt>
+              <dt>돌려받을 크레딧</dt>
               <dd className={info.fullRefund ? "tabular-nums" : "text-danger tabular-nums"}>
-                {info.refund.toLocaleString()}원
+                {formatCredit(info.refund)}
               </dd>
             </div>
           </dl>

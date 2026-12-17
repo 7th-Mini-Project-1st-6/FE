@@ -5,7 +5,7 @@ import type { ReservationInput } from "@/features/reservations/types";
 /**
  * POST /api/reservations — 예약 등록 (장비 대여 포함)
  * 본문: { roomId, date, start, end, people, equipments: [{ equipmentId, quantity }] }
- * 결제는 아직 목업이라 등록되면 바로 확정된다.
+ * 유료 예약은 결제 대기로 만들어진다. POST /api/reservations/:id/payment 로 크레딧 결제해야 확정된다.
  */
 export async function POST(request: Request) {
   const unauthorized = await requireLogin();

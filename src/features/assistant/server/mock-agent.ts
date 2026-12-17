@@ -5,12 +5,14 @@ import { getCancelInfo } from "@/features/reservations/policy";
 import {
   cancelMyReservation,
   createReservation,
+  payReservation,
   getMyReservation,
   listMyReservations,
 } from "@/features/reservations/server/reservation-repository";
 import type { ReservationInput } from "@/features/reservations/types";
 import { bookableDateRange } from "@/features/rooms/lib/filters";
 import { searchRooms } from "@/features/rooms/server/room-repository";
+import { formatCredit } from "@/lib/credit";
 import { addDays, addMinutes, formatLongDate, toDateString } from "@/lib/date";
 import {
   BOOKING_RULES,
@@ -41,8 +43,8 @@ type Pending = {
   conversationId: string;
   expiresAt: number;
 } & (
-  | { type: "CREATE_RESERVATION"; input: ReservationInput }
-  | { type: "CANCEL_RESERVATION"; reservationId: string }
+  | { type: "CREATE_BOOKING"; input: ReservationInput }
+  | { type: "CANCEL_BOOKING"; reservationId: string }
 );
 
 const store = globalThis as unknown as { __meetroomAiPending?: Map<string, Pending> };
@@ -137,7 +139,7 @@ async function answerMyReservations(): Promise<Reply> {
   }
   const lines = items.map(
     (r) =>
-      `• ${r.id} · ${r.room.name} (${r.room.floor}층) · ${formatLongDate(r.date)} ${r.start}~${r.end}`,
+      `• ${r.id} · ${r.room.name} (${r.room.floor}층) · ${formatLongDate(r.date)} ${r.start}~${r.end}${r.status === "PENDING_PAYMENT" ? " · 결제 대기" : ""}`,
   );
   const more =
     total > items.length ? `\n외 ${total - items.length}건은 예약 현황에서 볼 수 있어요.` : "";
@@ -185,6 +187,7 @@ async function answerCreate(
   text: string,
   now: Date,
   userId: string,
+  creditBalance: number,
   conversationId: string,
 ): Promise<Reply> {
   const status = "예약을 준비하는 중";
@@ -203,6 +206,13 @@ async function answerCreate(
   }
   const people = Math.min(parsePeople(text) ?? 1, room.capacity);
   const hours = (toMinutes(time.end) - toMinutes(time.start)) / 60;
+  const price = room.pricePerHour * hours;
+  if (creditBalance < price) {
+    return {
+      status,
+      answer: `크레딧이 부족해 예약할 수 없어요. 필요한 크레딧은 ${formatCredit(price)}, 보유 크레딧은 ${formatCredit(creditBalance)}이에요.`,
+    };
+  }
   const input: ReservationInput = {
     roomId: room.id,
     date,
@@ -213,16 +223,16 @@ async function answerCreate(
   };
   const action = prepare(
     {
-      type: "CREATE_RESERVATION",
+      type: "CREATE_BOOKING",
       input,
       userId,
       conversationId,
       expiresAt: Date.now() + ACTION_TTL_MS,
     },
     {
-      actionType: "CREATE_RESERVATION",
-      summary: `${room.name} (${room.floor}층) · ${formatLongDate(date)} ${time.start}~${time.end} · ${people}명 · ${won(room.pricePerHour * hours)}`,
-      instruction: "내용이 맞으면 [예약 확정]을 눌러 주세요. 결제는 테스트 결제로 처리돼요.",
+      actionType: "CREATE_BOOKING",
+      summary: `${room.name} (${room.floor}층) · ${formatLongDate(date)} ${time.start}~${time.end} · ${people}명 · ${formatCredit(price)}`,
+      instruction: `내용이 맞으면 [예약 확정]을 눌러 주세요. 보유 크레딧 ${formatCredit(creditBalance)}에서 ${formatCredit(price)}이 결제돼요.`,
     },
   );
   return {
@@ -247,18 +257,20 @@ async function answerCancel(text: string, userId: string, conversationId: string
   if (!info.cancellable) return { status, answer: info.reason };
   const action = prepare(
     {
-      type: "CANCEL_RESERVATION",
+      type: "CANCEL_BOOKING",
       reservationId: id,
       userId,
       conversationId,
       expiresAt: Date.now() + ACTION_TTL_MS,
     },
     {
-      actionType: "CANCEL_RESERVATION",
-      summary: `${r.id} · ${r.room.name} · ${formatLongDate(r.date)} ${r.start}~${r.end} · 환불 ${won(info.refund)}`,
-      instruction: info.fullRefund
-        ? "지금 취소하면 전액 환불돼요. 취소하려면 [취소 확정]을 눌러 주세요."
-        : "시작까지 24시간이 남지 않아 환불되지 않아요. 그래도 취소하려면 [취소 확정]을 눌러 주세요.",
+      actionType: "CANCEL_BOOKING",
+      summary: `${r.id} · ${r.room.name} · ${formatLongDate(r.date)} ${r.start}~${r.end} · ${info.paid ? `돌려받을 크레딧 ${info.refund.toLocaleString()}` : "결제 전"}`,
+      instruction: !info.paid
+        ? "아직 결제하지 않은 예약이라 빠지는 크레딧이 없어요. 취소하려면 [취소 확정]을 눌러 주세요."
+        : info.fullRefund
+          ? "지금 취소하면 결제한 크레딧을 모두 돌려받아요. 취소하려면 [취소 확정]을 눌러 주세요."
+          : "시작까지 24시간이 남지 않아 크레딧을 돌려받을 수 없어요. 그래도 취소하려면 [취소 확정]을 눌러 주세요.",
     },
   );
   return { status, answer: "아래 예약을 취소할까요?", action };
@@ -280,11 +292,22 @@ export async function reply(
         "예약 변경은 마이페이지 › 예약 현황에서 [예약 변경]을 눌러 할 수 있어요.\n• 시작 전 확정 예약만, 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꿀 수 있어요.\n• 결제 금액이 달라지는 변경은 안 돼요. 그럴 때는 취소한 뒤 다시 예약해 주세요.",
     };
   }
+  if (has(text, "크레딧", "잔액", "결제")) {
+    const how =
+      "회의실 · 장비 요금은 크레딧으로 결제해요 (1크레딧 = 1원). 예약을 만들면 결제 대기가 되고, 크레딧으로 결제해야 확정돼요. 시작 24시간 이상 전에 취소하면 결제한 크레딧을 모두 돌려받아요.";
+    return {
+      status: me ? "내 크레딧을 확인하는 중" : "운영 정책을 찾는 중",
+      answer:
+        me && typeof me.creditBalance === "number"
+          ? `지금 보유 크레딧은 ${formatCredit(me.creditBalance)}이에요.\n${how}`
+          : how,
+    };
+  }
   if (has(text, "취소해", "취소 해", "취소할래", "취소하고 싶")) {
     return me ? answerCancel(text, me.id, conversationId) : LOGIN_REPLY;
   }
   if (has(text, "예약해", "예약 해", "예약할래", "잡아 줘", "잡아줘")) {
-    return me ? answerCreate(text, now, me.id, conversationId) : LOGIN_REPLY;
+    return me ? answerCreate(text, now, me.id, me.creditBalance ?? 0, conversationId) : LOGIN_REPLY;
   }
   if (has(text, "내 예약", "예약 내역", "예약 목록", "예약 현황")) {
     return me ? answerMyReservations() : LOGIN_REPLY;
@@ -334,14 +357,27 @@ export async function confirmAction(token: string, conversationId: string): Prom
   if (!me || me.id !== entry.userId || entry.conversationId !== conversationId) {
     return { success: false, errorCode: "FORBIDDEN", message: "이 요청을 확정할 수 없어요." };
   }
-  if (entry.type === "CREATE_RESERVATION") {
-    const result = await createReservation(entry.input);
-    if (!result.ok)
-      return { success: false, errorCode: "RESERVATION_FAILED", message: result.message };
+  if (entry.type === "CREATE_BOOKING") {
+    // 화면과 같은 흐름: 예약을 만들고(결제 대기) 바로 크레딧으로 결제해 확정한다
+    const created = await createReservation(entry.input);
+    if (!created.ok)
+      return { success: false, errorCode: "RESERVATION_FAILED", message: created.message };
+    const id = created.reservation.id;
+    if (created.reservation.status === "PENDING_PAYMENT") {
+      const paid = await payReservation(id);
+      if (!paid.ok) {
+        return {
+          success: false,
+          errorCode: "PAYMENT_FAILED",
+          message: `${paid.message} 예약 ${id}은 결제 대기로 남아 있어요. 예약 현황에서 결제할 수 있어요.`,
+        };
+      }
+    }
+    const after = (await getMe())?.creditBalance;
     return {
       success: true,
-      reservationId: result.reservation.id,
-      message: `예약이 확정됐어요. 예약 번호는 ${result.reservation.id}예요.`,
+      reservationId: id,
+      message: `예약이 확정됐어요. 예약 번호는 ${id}예요.${typeof after === "number" ? ` 남은 크레딧은 ${formatCredit(after)}이에요.` : ""}`,
     };
   }
   const result = await cancelMyReservation(entry.reservationId);
@@ -351,7 +387,7 @@ export async function confirmAction(token: string, conversationId: string): Prom
   return {
     success: true,
     reservationId: result.reservation.id,
-    message: `${result.reservation.id} 예약을 취소했어요.${refund ? ` ${won(refund)}이 환불돼요.` : ""}`,
+    message: `${result.reservation.id} 예약을 취소했어요.${refund ? ` ${formatCredit(refund)}을 돌려받았어요.` : ""}`,
   };
 }
 

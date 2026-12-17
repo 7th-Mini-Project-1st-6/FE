@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Avatar, Button, EmptyState, Skeleton } from "@/components/ui";
+import { formatCredit } from "@/lib/credit";
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import { GradeBadge } from "./GradeBadge";
 import { GradeChangeModal } from "./GradeChangeModal";
@@ -92,6 +93,16 @@ export function ProfileView() {
           </dd>
         </dl>
       </section>
+
+      <ProfileSection title="크레딧">
+        <p className="text-2xl font-bold tabular-nums">
+          {typeof user.creditBalance === "number" ? formatCredit(user.creditBalance) : "-"}
+        </p>
+        <p className="text-sub mt-1 text-sm leading-6">
+          회의실 · 장비 요금을 크레딧으로 결제해요 (1크레딧 = 1원). 시작 24시간 이상 전에 취소하면
+          결제한 크레딧을 모두 돌려받아요.
+        </p>
+      </ProfileSection>
 
       <ProfileSection title="이용 상태">
         <UsageStatus user={user} />

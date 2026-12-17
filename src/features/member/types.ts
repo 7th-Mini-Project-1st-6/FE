@@ -29,6 +29,11 @@ export type CurrentUser = {
   noShowCount: number;
   /** 이용 정지 만료일(ISO). 정지 상태가 아니면 null */
   suspendedUntil: string | null;
+  /**
+   * 보유 크레딧. 결제하면 빠지고, 24시간 이상 전에 취소하면 돌아온다.
+   * TODO(백엔드): GET /api/members/me 응답에 아직 없어 추가를 요청했다. 그 전까지는 없을 수 있다
+   */
+  creditBalance?: number;
 };
 
 /** 노쇼 누적으로 신규 예약이 제한된 상태인지 */

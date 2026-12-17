@@ -12,7 +12,8 @@ export type ChatRequest = {
 /** action_required 이벤트: 확정 버튼을 눌러야 실행되는 예약 · 취소 */
 export type PreparedAction = {
   confirmationToken: string;
-  actionType: "CREATE_RESERVATION" | "CANCEL_RESERVATION";
+  /** 백엔드 feat/connect-ai-backend 의 ActionType 과 같은 이름 */
+  actionType: "CREATE_BOOKING" | "CANCEL_BOOKING";
   summary: string;
   instruction: string;
 };

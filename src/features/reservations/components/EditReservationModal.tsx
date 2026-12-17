@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCredit } from "@/lib/credit";
 import { useQuery } from "@tanstack/react-query";
 import { Button, EmptyState, Modal, Skeleton } from "@/components/ui";
 import { fetchRoomDetail } from "@/features/rooms/api/fetchRoomDetail";
@@ -111,12 +112,12 @@ export function EditReservationModal({
                   <dl className="mb-3 space-y-1 text-sm">
                     <div className="flex justify-between">
                       <dt className="text-sub">지금 결제 금액</dt>
-                      <dd className="tabular-nums">{r.totalPrice.toLocaleString()}원</dd>
+                      <dd className="tabular-nums">{formatCredit(r.totalPrice)}</dd>
                     </div>
                     <div className="flex justify-between font-bold">
                       <dt>바꾼 뒤 금액</dt>
                       <dd className={priceChanged ? "text-danger tabular-nums" : "tabular-nums"}>
-                        {total === null ? "-" : `${total.toLocaleString()}원`}
+                        {total === null ? "-" : formatCredit(total)}
                       </dd>
                     </div>
                   </dl>
