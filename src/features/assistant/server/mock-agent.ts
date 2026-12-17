@@ -43,8 +43,8 @@ type Pending = {
   conversationId: string;
   expiresAt: number;
 } & (
-  | { type: "CREATE_RESERVATION"; input: ReservationInput }
-  | { type: "CANCEL_RESERVATION"; reservationId: string }
+  | { type: "CREATE_BOOKING"; input: ReservationInput }
+  | { type: "CANCEL_BOOKING"; reservationId: string }
 );
 
 const store = globalThis as unknown as { __meetroomAiPending?: Map<string, Pending> };
@@ -223,14 +223,14 @@ async function answerCreate(
   };
   const action = prepare(
     {
-      type: "CREATE_RESERVATION",
+      type: "CREATE_BOOKING",
       input,
       userId,
       conversationId,
       expiresAt: Date.now() + ACTION_TTL_MS,
     },
     {
-      actionType: "CREATE_RESERVATION",
+      actionType: "CREATE_BOOKING",
       summary: `${room.name} (${room.floor}층) · ${formatLongDate(date)} ${time.start}~${time.end} · ${people}명 · ${formatCredit(price)}`,
       instruction: `내용이 맞으면 [예약 확정]을 눌러 주세요. 보유 크레딧 ${formatCredit(creditBalance)}에서 ${formatCredit(price)}이 결제돼요.`,
     },
@@ -257,14 +257,14 @@ async function answerCancel(text: string, userId: string, conversationId: string
   if (!info.cancellable) return { status, answer: info.reason };
   const action = prepare(
     {
-      type: "CANCEL_RESERVATION",
+      type: "CANCEL_BOOKING",
       reservationId: id,
       userId,
       conversationId,
       expiresAt: Date.now() + ACTION_TTL_MS,
     },
     {
-      actionType: "CANCEL_RESERVATION",
+      actionType: "CANCEL_BOOKING",
       summary: `${r.id} · ${r.room.name} · ${formatLongDate(r.date)} ${r.start}~${r.end} · ${info.paid ? `돌려받을 크레딧 ${info.refund.toLocaleString()}` : "결제 전"}`,
       instruction: !info.paid
         ? "아직 결제하지 않은 예약이라 빠지는 크레딧이 없어요. 취소하려면 [취소 확정]을 눌러 주세요."
@@ -357,7 +357,7 @@ export async function confirmAction(token: string, conversationId: string): Prom
   if (!me || me.id !== entry.userId || entry.conversationId !== conversationId) {
     return { success: false, errorCode: "FORBIDDEN", message: "이 요청을 확정할 수 없어요." };
   }
-  if (entry.type === "CREATE_RESERVATION") {
+  if (entry.type === "CREATE_BOOKING") {
     // 화면과 같은 흐름: 예약을 만들고(결제 대기) 바로 크레딧으로 결제해 확정한다
     const created = await createReservation(entry.input);
     if (!created.ok)
