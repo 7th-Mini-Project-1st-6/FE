@@ -172,9 +172,7 @@ export async function createReservation(
     room: {
       id: room.id,
       name: room.name,
-      branchName: room.branchName,
       floor: room.floor,
-      address: room.address,
     },
     date: input.date,
     start: input.start,

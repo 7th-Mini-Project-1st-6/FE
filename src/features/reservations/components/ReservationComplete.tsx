@@ -4,6 +4,7 @@ import Link from "next/link";
 import { EmptyState, Icon, Skeleton } from "@/components/ui";
 import { formatDuration, parseDate } from "@/lib/date";
 import { FULL_REFUND_HOURS } from "@/lib/policy";
+import { OFFICE_NAME } from "@/lib/site";
 import { useReservation } from "../hooks/useReservation";
 import { getCancelInfo, reservationTimes } from "../policy";
 import type { Reservation } from "../types";
@@ -82,12 +83,10 @@ export function ReservationComplete({ id }: { id: string }) {
 
       <section className="border-border mt-8 rounded-2xl border p-5" aria-label="예약 내용">
         <Link href={`/rooms/${r.room.id}`} className="hover:underline">
-          <h2 className="text-lg font-bold">
-            {r.room.branchName} {r.room.name}
-          </h2>
+          <h2 className="text-lg font-bold">{r.room.name}</h2>
         </Link>
         <p className="text-sub mt-0.5 text-sm">
-          {r.room.address} · {r.room.floor}층
+          {OFFICE_NAME} · {r.room.floor}층
         </p>
 
         <dl className="mt-4 grid grid-cols-[5rem_1fr] gap-y-2 text-sm">

@@ -35,13 +35,9 @@ export function ReservationCard({ reservation: r, onCancel, onReview }: Props) {
       </div>
 
       <Link href={`/rooms/${r.room.id}`} className="mt-3 block hover:underline">
-        <h2 className="text-base font-bold">
-          {r.room.branchName} {r.room.name}
-        </h2>
+        <h2 className="text-base font-bold">{r.room.name}</h2>
       </Link>
-      <p className="text-sub mt-0.5 text-xs">
-        {r.room.address} · {r.room.floor}층
-      </p>
+      <p className="text-sub mt-0.5 text-xs">{r.room.floor}층</p>
 
       <dl className="mt-3 grid grid-cols-[4.5rem_1fr] gap-y-1.5 text-sm">
         <dt className="text-sub">이용 일시</dt>

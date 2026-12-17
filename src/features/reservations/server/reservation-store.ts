@@ -52,9 +52,7 @@ function seed(): Reservation[] {
       room: {
         id: room.id,
         name: room.name,
-        branchName: room.branchName,
         floor: room.floor,
-        address: room.address,
       },
       date,
       start: toTime(p.start),
@@ -92,9 +90,7 @@ export function confirmedFor(roomId: string, date: string) {
   return all().filter((r) => r.status === "CONFIRMED" && r.room.id === roomId && r.date === date);
 }
 
-/** 같은 지점 · 날짜의 확정 예약 (공용 장비 재고는 지점 단위) */
-export function confirmedInBranch(branchName: string, date: string) {
-  return all().filter(
-    (r) => r.status === "CONFIRMED" && r.room.branchName === branchName && r.date === date,
-  );
+/** 그 날짜의 모든 확정 예약 (공용 장비 재고는 오피스 전체가 함께 쓴다) */
+export function confirmedOnDate(date: string) {
+  return all().filter((r) => r.status === "CONFIRMED" && r.date === date);
 }

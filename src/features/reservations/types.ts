@@ -13,9 +13,7 @@ export type Reservation = {
   room: {
     id: string;
     name: string;
-    branchName: string;
     floor: number;
-    address: string;
   };
   /** YYYY-MM-DD, HH:mm (운영 시간 안, 30분 단위) */
   date: string;

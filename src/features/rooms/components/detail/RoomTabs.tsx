@@ -3,14 +3,12 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/cn";
 import type { RoomDetail } from "../../types";
-import { RoomChatTab } from "./RoomChatTab";
 import { RoomInfoTab } from "./RoomInfoTab";
 import { RoomReviewsTab } from "./RoomReviewsTab";
 
 const TABS = [
   { id: "info", label: "장소 안내" },
   { id: "reviews", label: "이용 후기" },
-  { id: "chat", label: "AI 문의" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -19,7 +17,7 @@ function isTabId(value: string | null): value is TabId {
   return TABS.some((t) => t.id === value);
 }
 
-/** 장소 안내 / 이용 후기 / AI 문의 탭. 선택한 탭은 ?tab= 으로 URL에 남는다 */
+/** 장소 안내 / 이용 후기 탭. 선택한 탭은 ?tab= 으로 URL에 남는다 */
 export function RoomTabs({ room }: { room: RoomDetail }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -69,7 +67,6 @@ export function RoomTabs({ room }: { room: RoomDetail }) {
       <div role="tabpanel" id={`room-panel-${active}`} aria-labelledby={`room-tab-${active}`}>
         {active === "info" && <RoomInfoTab room={room} />}
         {active === "reviews" && <RoomReviewsTab roomId={room.id} />}
-        {active === "chat" && <RoomChatTab roomId={room.id} />}
       </div>
     </div>
   );

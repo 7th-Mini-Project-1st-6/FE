@@ -8,7 +8,7 @@ import { getRoomDetail } from "@/features/rooms/server/room-repository";
 export async function generateMetadata({ params }: PageProps<"/rooms/[id]">): Promise<Metadata> {
   const { id } = await params;
   const room = await getRoomDetail(id);
-  return { title: room ? `${room.branchName} ${room.name}` : "공간을 찾을 수 없어요" };
+  return { title: room ? room.name : "공간을 찾을 수 없어요" };
 }
 
 async function RoomDetailContent({ params }: { params: PageProps<"/rooms/[id]">["params"] }) {

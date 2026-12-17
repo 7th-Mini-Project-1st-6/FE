@@ -9,7 +9,7 @@ import { RoomTabs } from "./RoomTabs";
  * PC: 왼쪽 본문 + 오른쪽 따라다니는 예약 카드 / 모바일: 본문 + 하단 고정 예약 바
  */
 export function RoomDetailView({ room }: { room: RoomDetail }) {
-  const title = `${room.branchName} ${room.name}`;
+  const title = room.name;
   return (
     <div className="pb-40 lg:pb-0">
       <div className="lg:grid lg:grid-cols-[1fr_340px] lg:gap-10">

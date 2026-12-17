@@ -4,12 +4,7 @@ import type { EquipmentId } from "./constants";
 export type RoomSummary = {
   id: string;
   name: string;
-  branchName: string;
-  regionId: string;
-  areaId: string;
-  /** 예: "서울 · 강남/역삼/삼성" */
-  areaLabel: string;
-  address: string;
+  /** 공유오피스 안의 층 */
   floor: number;
   capacity: number;
   /** 시간당 이용 요금 (원) */
@@ -21,9 +16,8 @@ export type RoomSummary = {
 
 /** 메인 목록 필터. URL 쿼리와 1:1로 대응한다 (lib/filters.ts) */
 export type RoomFilters = {
+  /** 공간 이름 검색어 */
   q: string;
-  /** 시/도 id(전체) 또는 세부 지역 id */
-  regions: string[];
   /** YYYY-MM-DD */
   date: string | null;
   /** HH:mm, date가 있을 때만 의미 있음 */
@@ -36,8 +30,6 @@ export type RoomListResponse = {
   items: RoomSummary[];
   nextCursor: string | null;
   total: number;
-  /** 무작위 순서 고정용. 다음 페이지 요청에 그대로 넘긴다 */
-  seed: number;
 };
 
 /**

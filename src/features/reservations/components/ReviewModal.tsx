@@ -73,9 +73,7 @@ export function ReviewModal({
     <Modal open onClose={requestClose} title="후기 쓰기" footer={footer}>
       <div className="space-y-6 px-5 py-5">
         <div className="text-sm">
-          <p className="font-bold">
-            {r.room.branchName} {r.room.name}
-          </p>
+          <p className="font-bold">{r.room.name}</p>
           <p className="text-sub mt-1">
             {formatLongDate(r.date)} {r.start} ~ {r.end} 이용
           </p>
