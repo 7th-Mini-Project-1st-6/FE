@@ -12,6 +12,7 @@ import type {
   ReservationInput,
   ReservationListResponse,
   ReservationTab,
+  ReservationUpdateInput,
   ReviewInput,
 } from "../types";
 import { all, nextReservationId } from "./reservation-store";
@@ -95,26 +96,35 @@ export type CreateResult =
   | { ok: true; reservation: Reservation }
   | { ok: false; status: 400 | 403 | 404 | 409; message: string };
 
-const fail = (status: 400 | 403 | 404 | 409, message: string): CreateResult => ({
+type Fail = Extract<CreateResult, { ok: false }>;
+
+const fail = (status: Fail["status"], message: string): Fail => ({
   ok: false,
   status,
   message,
 });
 
+type Checked = {
+  room: NonNullable<Awaited<ReturnType<typeof getRoomDetail>>>;
+  rentals: Reservation["equipments"];
+  totalPrice: number;
+};
+
 /**
- * 예약 등록 (운영 정책 v1.2). 결제는 아직 목업이라 등록하면 바로 확정(CONFIRMED)된다.
- * 금액은 화면이 보낸 값이 아니라 서버에서 다시 계산한다.
+ * 예약 규칙 확인 (등록 · 변경 공용). 금액은 화면이 보낸 값이 아니라 서버에서 다시 계산한다.
+ * excludeId: 변경 중인 내 예약. 그 예약이 쓰던 칸 · 장비, 겹침 검사에서 뺀다
  */
-export async function createReservation(
+async function checkBooking(
   input: ReservationInput,
-  now = new Date(),
-): Promise<CreateResult> {
+  now: Date,
+  excludeId?: string,
+): Promise<{ ok: true; value: Checked } | Fail> {
   const room = await getRoomDetail(input.roomId);
   if (!room) return fail(404, "공간을 찾을 수 없어요.");
 
   const me = await getMe();
   if (me && isSuspended(me, now)) {
-    return fail(403, "노쇼 누적으로 이용이 정지돼 신규 예약을 할 수 없어요.");
+    return fail(403, "노쇼 누적으로 이용이 정지돼 예약하거나 바꿀 수 없어요.");
   }
 
   // 날짜 · 시간 규칙
@@ -134,7 +144,7 @@ export async function createReservation(
   }
 
   // 시간표 · 장비 재고 (다른 사람 예약 포함)
-  const availability = await getRoomAvailability(room.id, input.date);
+  const availability = await getRoomAvailability(room.id, input.date, excludeId);
   if (!availability) return fail(404, "공간을 찾을 수 없어요.");
   const range = Array.from({ length: to - from }, (_, k) => from + k);
   if (!range.every((i) => availability.slots[i]?.available)) {
@@ -161,11 +171,26 @@ export async function createReservation(
   // 내 다른 예약과 겹치는지
   const { startAt, endAt } = reservationTimes(input);
   const overlap = all().some((r) => {
-    if (r.status !== "CONFIRMED") return false;
+    if (r.status !== "CONFIRMED" || r.id === excludeId) return false;
     const t = reservationTimes(r);
     return t.startAt < endAt && startAt < t.endAt;
   });
   if (overlap) return fail(409, "같은 시간에 이미 다른 예약이 있어요.");
+
+  return {
+    ok: true,
+    value: { room, rentals, totalPrice: room.pricePerHour * hours + equipmentPrice },
+  };
+}
+
+/** 예약 등록 (운영 정책 v1.2). 결제는 아직 목업이라 등록하면 바로 확정(CONFIRMED)된다 */
+export async function createReservation(
+  input: ReservationInput,
+  now = new Date(),
+): Promise<CreateResult> {
+  const checked = await checkBooking(input, now);
+  if (!checked.ok) return checked;
+  const { room, rentals, totalPrice } = checked.value;
 
   const reservation: Reservation = {
     id: nextReservationId(input.date),
@@ -179,7 +204,7 @@ export async function createReservation(
     end: input.end,
     people: input.people,
     equipments: rentals,
-    totalPrice: room.pricePerHour * hours + equipmentPrice,
+    totalPrice,
     status: "CONFIRMED",
     canceledAt: null,
     refundAmount: null,
@@ -187,4 +212,36 @@ export async function createReservation(
   };
   all().push(reservation);
   return { ok: true, reservation };
+}
+
+/**
+ * 예약 변경 (백엔드 PATCH /api/reservations/{id} 와 같은 규칙).
+ * - 시작 전 확정 예약만, 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꾼다
+ * - 결제 금액이 달라지면 바꿀 수 없다 (409). 다르면 취소 후 다시 예약
+ */
+export async function updateReservation(
+  id: string,
+  input: ReservationUpdateInput,
+  now = new Date(),
+): Promise<CreateResult> {
+  const r = all().find((x) => x.id === id);
+  if (!r) return fail(404, "예약을 찾을 수 없어요.");
+  if (r.status !== "CONFIRMED") return fail(409, "확정된 예약만 바꿀 수 있어요.");
+  if (reservationTimes(r).startAt <= now) {
+    return fail(409, "예약 시작 시각이 지나 바꿀 수 없어요.");
+  }
+
+  const checked = await checkBooking({ ...input, roomId: r.room.id }, now, id);
+  if (!checked.ok) return checked;
+  const { rentals, totalPrice } = checked.value;
+  if (totalPrice !== r.totalPrice) {
+    return fail(409, "요금이 달라지는 변경은 할 수 없어요. 취소한 뒤 다시 예약해 주세요.");
+  }
+
+  r.date = input.date;
+  r.start = input.start;
+  r.end = input.end;
+  r.people = input.people;
+  r.equipments = rentals;
+  return { ok: true, reservation: r };
 }

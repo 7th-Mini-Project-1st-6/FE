@@ -67,6 +67,9 @@ export type ReservationInput = {
   equipments: Array<{ equipmentId: string; quantity: number }>;
 };
 
+/** 예약 변경: 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비만 바꾼다 */
+export type ReservationUpdateInput = Omit<ReservationInput, "roomId">;
+
 export type ReservationTab = "upcoming" | "past" | "canceled";
 
 export const RESERVATION_TABS: Array<{ id: ReservationTab; label: string }> = [

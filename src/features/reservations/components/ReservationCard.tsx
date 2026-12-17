@@ -17,11 +17,12 @@ function formatDate(date: string) {
 type Props = {
   reservation: Reservation;
   onCancel: (reservation: Reservation) => void;
+  onEdit: (reservation: Reservation) => void;
   onReview: (reservation: Reservation) => void;
 };
 
-/** 예약 한 건. 상태에 따라 취소 · 후기 쓰기 버튼이 바뀐다 */
-export function ReservationCard({ reservation: r, onCancel, onReview }: Props) {
+/** 예약 한 건. 상태에 따라 변경 · 취소 · 후기 쓰기 버튼이 바뀐다 */
+export function ReservationCard({ reservation: r, onCancel, onEdit, onReview }: Props) {
   const { startAt, endAt } = reservationTimes(r);
   const hours = (endAt.getTime() - startAt.getTime()) / 3_600_000;
   const inUse = isInUse(r);
@@ -78,9 +79,15 @@ export function ReservationCard({ reservation: r, onCancel, onReview }: Props) {
               ? "지금 취소하면 전액 환불돼요."
               : "시작까지 24시간이 남지 않아 지금 취소하면 환불되지 않아요."}
           </p>
-          <Button variant="secondary" size="sm" className="shrink-0" onClick={() => onCancel(r)}>
-            예약 취소
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            {/* 변경도 시작 전 확정 예약만 (취소할 수 있는 예약과 같다) */}
+            <Button variant="secondary" size="sm" onClick={() => onEdit(r)}>
+              예약 변경
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => onCancel(r)}>
+              예약 취소
+            </Button>
+          </div>
         </div>
       )}
 

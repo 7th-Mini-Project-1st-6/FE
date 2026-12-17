@@ -273,6 +273,13 @@ export async function reply(
   const text = message.trim();
   const me = await getMe();
 
+  if (has(text, "변경", "바꿔", "바꾸고", "옮겨", "옮기고")) {
+    return {
+      status: "",
+      answer:
+        "예약 변경은 마이페이지 › 예약 현황에서 [예약 변경]을 눌러 할 수 있어요.\n• 시작 전 확정 예약만, 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꿀 수 있어요.\n• 결제 금액이 달라지는 변경은 안 돼요. 그럴 때는 취소한 뒤 다시 예약해 주세요.",
+    };
+  }
   if (has(text, "취소해", "취소 해", "취소할래", "취소하고 싶")) {
     return me ? answerCancel(text, me.id, conversationId) : LOGIN_REPLY;
   }

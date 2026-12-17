@@ -42,19 +42,25 @@ function isBookedByOthers(roomId: string, date: string, slot: number) {
   return hashString(`${roomId}|${date}|${slot}`) % 100 < 12;
 }
 
-/** 예약 저장소의 확정 예약이 차지한 칸 */
-function reservedSlots(roomId: string, date: string) {
+/** 예약 저장소의 확정 예약이 차지한 칸. excludeId 예약은 빼고 따로 돌려준다 */
+function reservedSlots(roomId: string, date: string, excludeId?: string) {
   const taken = new Set<number>();
+  const mine = new Set<number>();
   for (const r of confirmedFor(roomId, date)) {
-    for (let s = toSlot(r.start); s < toSlot(r.end); s++) taken.add(s);
+    for (let s = toSlot(r.start); s < toSlot(r.end); s++)
+      (r.id === excludeId ? mine : taken).add(s);
   }
-  return taken;
+  return { taken, mine };
 }
 
-/** 칸이 찼는지: 목업의 다른 사람 예약 + 실제로 들어온 예약 */
-function bookedChecker(roomId: string, date: string) {
-  const reserved = reservedSlots(roomId, date);
-  return (slot: number) => reserved.has(slot) || isBookedByOthers(roomId, date, slot);
+/**
+ * 칸이 찼는지: 목업의 다른 사람 예약 + 실제로 들어온 예약.
+ * 예약 변경 중이면(excludeId) 그 예약이 쓰던 칸은 비어 있는 것으로 본다
+ */
+function bookedChecker(roomId: string, date: string, excludeId?: string) {
+  const { taken, mine } = reservedSlots(roomId, date, excludeId);
+  return (slot: number) =>
+    !mine.has(slot) && (taken.has(slot) || isBookedByOthers(roomId, date, slot));
 }
 
 function isAvailable(room: MockRoom, filters: RoomFilters) {
@@ -148,13 +154,14 @@ export async function getRoomReviews(
 export async function getRoomAvailability(
   id: string,
   date: string,
+  excludeReservationId?: string,
 ): Promise<RoomAvailability | null> {
   const room = mockRooms.find((r) => r.id === id);
   if (!room) return null;
   const slots = TIME_OPTIONS.slice(0, SLOTS_PER_DAY);
-  const isBooked = bookedChecker(id, date);
+  const isBooked = bookedChecker(id, date, excludeReservationId);
   // 오피스 전체에서 이미 빌려 간 장비 수량 (칸별). 공용 장비는 오피스 공용이다
-  const rentedOnDate = confirmedOnDate(date);
+  const rentedOnDate = confirmedOnDate(date).filter((r) => r.id !== excludeReservationId);
   const rented = (equipmentId: string, slot: number) =>
     rentedOnDate
       .filter((r) => toSlot(r.start) <= slot && slot < toSlot(r.end))

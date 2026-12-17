@@ -13,6 +13,8 @@ type Props = {
   disabledBefore: string | null;
   startIndex: number | null;
   endIndex: number | null;
+  /** 예약 변경: 지금 예약이 쓰는 칸 (점선 테두리로 표시) */
+  current?: { start: number; end: number } | null;
   onSelect: (index: number) => void;
 };
 
@@ -27,6 +29,7 @@ export function TimeSlotPicker({
   disabledBefore,
   startIndex,
   endIndex,
+  current,
   onSelect,
 }: Props) {
   if (loading) {
@@ -48,6 +51,7 @@ export function TimeSlotPicker({
           const past = disabledBefore !== null && slot.start < disabledBefore;
           const disabled = !slot.available || past;
           const inRange = startIndex !== null && i >= startIndex && i <= (endIndex ?? startIndex);
+          const isCurrent = !!current && i >= current.start && i <= current.end;
           return (
             <button
               key={slot.start}
@@ -61,7 +65,9 @@ export function TimeSlotPicker({
                   ? "bg-accent text-on-accent"
                   : disabled
                     ? "bg-surface text-sub cursor-not-allowed line-through opacity-50"
-                    : "border-border hover:border-accent border",
+                    : isCurrent
+                      ? "border-accent text-accent hover:bg-accent-soft border border-dashed"
+                      : "border-border hover:border-accent border",
               )}
             >
               {slot.start}
@@ -69,6 +75,7 @@ export function TimeSlotPicker({
           );
         })}
       </div>
+      {current && <p className="text-accent mt-2 text-xs">점선 칸은 지금 예약한 시간이에요.</p>}
       <p className="text-sub mt-2 text-xs">
         한 칸은 30분이에요. 시작 칸을 누르고, 더 쓰려면 끝 칸을 눌러 주세요. (최대{" "}
         {MAX_BOOKING_HOURS}시간)

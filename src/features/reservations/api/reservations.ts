@@ -3,6 +3,7 @@ import type {
   ReservationInput,
   ReservationListResponse,
   ReservationTab,
+  ReservationUpdateInput,
   ReviewInput,
 } from "../types";
 
@@ -62,6 +63,20 @@ export async function createReservation(input: ReservationInput): Promise<Reserv
 
 export async function fetchReservation(id: string): Promise<Reservation> {
   const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`);
+  if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
+  return res.json();
+}
+
+/** 예약 변경 (같은 회의실, 결제 금액이 같을 때만). 실패하면 서버 메시지를 담은 에러 */
+export async function updateReservation(
+  id: string,
+  input: ReservationUpdateInput,
+): Promise<Reservation> {
+  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
   if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
   return res.json();
 }
