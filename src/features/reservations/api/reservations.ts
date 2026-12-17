@@ -1,6 +1,3 @@
-<<<<<<< HEAD
-import type { Reservation, ReservationListResponse, ReservationTab, ReviewInput } from "../types";
-=======
 import type {
   Payment,
   Reservation,
@@ -10,7 +7,6 @@ import type {
   ReservationUpdateInput,
   ReviewInput,
 } from "../types";
->>>>>>> 7d75d028cf67d7bc997575bf9276f80ff51086ab
 
 async function readError(res: Response) {
   const body = await res.json().catch(() => null);
@@ -155,6 +151,7 @@ export class ReservationError extends Error {
   }
 }
 
+/*
 export async function createReservation(input: ReservationInput): Promise<Reservation> {
   const res = await fetch("/api/reservations", {
     method: "POST",
@@ -163,7 +160,7 @@ export async function createReservation(input: ReservationInput): Promise<Reserv
   });
   if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
   return res.json();
-}
+}*/
 
 export async function fetchReservation(id: string): Promise<Reservation> {
   const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`);
