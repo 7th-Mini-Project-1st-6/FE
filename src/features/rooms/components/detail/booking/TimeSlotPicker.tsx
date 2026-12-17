@@ -2,7 +2,6 @@
 
 import { Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { MAX_BOOKING_HOURS } from "@/lib/policy";
 import type { RoomAvailability } from "../../../types";
 
 type Props = {
@@ -15,6 +14,8 @@ type Props = {
   endIndex: number | null;
   /** 예약 변경: 지금 예약이 쓰는 칸 (점선 테두리로 표시) */
   current?: { start: number; end: number } | null;
+  /** 1회 최대 이용 시간. 1인 좌석처럼 제한이 없으면 null */
+  maxHours: number | null;
   onSelect: (index: number) => void;
 };
 
@@ -30,6 +31,7 @@ export function TimeSlotPicker({
   startIndex,
   endIndex,
   current,
+  maxHours,
   onSelect,
 }: Props) {
   if (loading) {
@@ -77,8 +79,8 @@ export function TimeSlotPicker({
       </div>
       {current && <p className="text-accent mt-2 text-xs">점선 칸은 지금 예약한 시간이에요.</p>}
       <p className="text-sub mt-2 text-xs">
-        한 칸은 30분이에요. 시작 칸을 누르고, 더 쓰려면 끝 칸을 눌러 주세요. (최대{" "}
-        {MAX_BOOKING_HOURS}시간)
+        한 칸은 30분이에요. 시작 칸을 누르고, 더 쓰려면 끝 칸을 눌러 주세요.{" "}
+        {maxHours ? `(최대 ${maxHours}시간)` : "(1인 좌석은 시간 제한 없음)"}
       </p>
     </div>
   );

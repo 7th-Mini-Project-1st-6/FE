@@ -64,10 +64,7 @@ export function PaymentModal({
   }
 
   function payFor(id: string) {
-    payment.mutate(
-      { id, roomId: room.id, date: summary.date },
-      { onSuccess: (reservation) => finish(reservation.id) },
-    );
+    payment.mutate({ id, roomId: room.id, date: summary.date }, { onSuccess: () => finish(id) });
   }
 
   function pay() {
@@ -127,7 +124,7 @@ export function PaymentModal({
           {prices.map(([k, v]) => (
             <div key={k} className="flex justify-between">
               <dt className="text-sub">{k}</dt>
-              <dd className="tabular-nums">{v.toLocaleString()}원</dd>
+              <dd className="tabular-nums">{formatCredit(v)}</dd>
             </div>
           ))}
           <div className="flex justify-between pt-1 text-base font-bold">

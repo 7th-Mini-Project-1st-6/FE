@@ -1,24 +1,49 @@
 import { EQUIPMENT, type EquipmentId } from "@/features/rooms/constants";
-import type { RoomDetail, RoomReview, RoomSummary } from "@/features/rooms/types";
+import type { RoomDetail, RoomReview, RoomSummary, RoomType } from "@/features/rooms/types";
 import { hashString, seededRandom } from "@/lib/random";
 
 /** 목업 회의실: API 목록 항목 + 빌릴 수 있는 장비 (상세 · 시간표 응답에서 쓴다) */
 export type MockRoom = RoomSummary & { equipment: EquipmentId[] };
 
-/** 공유오피스 한 곳의 층별 공간 (id는 백엔드처럼 숫자 문자열) */
-const ROOM_PLAN: Array<{ name: string; floor: number; capacity: number; pricePerHour: number }> = [
-  { name: "포커스룸 A", floor: 3, capacity: 2, pricePerHour: 6000 },
-  { name: "포커스룸 B", floor: 3, capacity: 2, pricePerHour: 6000 },
-  { name: "미팅룸 301", floor: 3, capacity: 4, pricePerHour: 11000 },
-  { name: "미팅룸 302", floor: 3, capacity: 4, pricePerHour: 11000 },
-  { name: "미팅룸 401", floor: 4, capacity: 6, pricePerHour: 16000 },
-  { name: "미팅룸 402", floor: 4, capacity: 6, pricePerHour: 16000 },
-  { name: "브레인스토밍룸", floor: 4, capacity: 8, pricePerHour: 22000 },
-  { name: "화상회의룸", floor: 5, capacity: 4, pricePerHour: 12000 },
-  { name: "라운지룸", floor: 5, capacity: 8, pricePerHour: 20000 },
-  { name: "보드룸", floor: 5, capacity: 10, pricePerHour: 30000 },
-  { name: "세미나룸 S", floor: 6, capacity: 20, pricePerHour: 45000 },
-  { name: "세미나룸 L", floor: 6, capacity: 30, pricePerHour: 60000 },
+/**
+ * 공유오피스 한 곳의 층별 공간 (운영 정책 v2.1 요금표, id는 백엔드처럼 숫자 문자열).
+ * 1인 좌석 750 · 6인실 2,500 · 10인실 4,000 · 20인실 6,000 크레딧 / 30분
+ */
+const ROOM_PLAN: Array<{
+  name: string;
+  type: RoomType;
+  floor: number;
+  capacity: number;
+  pricePer30min: number;
+}> = [
+  ...["01", "02", "03", "04"].map((n) => ({
+    name: `1인 좌석 ${n}`,
+    type: "SEAT" as const,
+    floor: 3,
+    capacity: 1,
+    pricePer30min: 750,
+  })),
+  ...["A", "B", "C"].map((n) => ({
+    name: `6인실 ${n}`,
+    type: "ROOM" as const,
+    floor: 4,
+    capacity: 6,
+    pricePer30min: 2500,
+  })),
+  ...["A", "B", "C"].map((n) => ({
+    name: `10인실 ${n}`,
+    type: "ROOM" as const,
+    floor: 5,
+    capacity: 10,
+    pricePer30min: 4000,
+  })),
+  ...["A", "B"].map((n) => ({
+    name: `20인실 ${n}`,
+    type: "ROOM" as const,
+    floor: 6,
+    capacity: 20,
+    pricePer30min: 6000,
+  })),
 ];
 
 function generateRooms(): MockRoom[] {
@@ -26,7 +51,11 @@ function generateRooms(): MockRoom[] {
   return ROOM_PLAN.map((plan, i) => ({
     id: String(i + 1),
     ...plan,
-    equipment: EQUIPMENT.filter(() => rand() < 0.6).map((e) => e.id as EquipmentId),
+    // 공용 장비는 회의실과 함께만 빌린다 (1인 좌석은 없음)
+    equipment:
+      plan.type === "SEAT"
+        ? []
+        : EQUIPMENT.filter(() => rand() < 0.75).map((e) => e.id as EquipmentId),
     rating: Math.round((3.8 + rand() * 1.2) * 10) / 10,
     reviewCount: 3 + Math.floor(rand() * 60),
     imageUrl: null,
@@ -41,6 +70,9 @@ export function toRoomSummary(room: MockRoom): RoomSummary {
   const { equipment, ...summary } = room;
   return summary;
 }
+
+const SEAT_DESCRIPTION =
+  "혼자 집중해서 일하기 좋은 1인 좌석이에요. 운영 시간 안이라면 이용 시간 제한이 없고, Pro 회원은 Pro 기간 동안 무료예요.";
 
 const DESCRIPTIONS = [
   "외부 손님과 미팅하기 좋은 회의실이에요. 창이 넓어 낮에는 자연광이 잘 들어와요.",
@@ -61,14 +93,14 @@ export function mockRoomDetail(room: MockRoom): RoomDetail {
     ...toRoomSummary(room),
     // 사진은 관리자가 올린다. 목업에는 사진이 없어 자리 표시로 보인다
     images: [],
-    description: DESCRIPTIONS[h % DESCRIPTIONS.length],
+    description: room.type === "SEAT" ? SEAT_DESCRIPTION : DESCRIPTIONS[h % DESCRIPTIONS.length],
     openTime: "09:00",
     closeTime: "21:00",
     rules: RULES,
     equipments: EQUIPMENT.filter((e) => room.equipment.includes(e.id)).map((e) => ({
       id: e.id,
       name: e.label,
-      pricePerHour: e.pricePerHour,
+      pricePer30min: e.pricePer30min,
     })),
   };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/date";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -80,8 +81,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
             )}
             {isSuspended(user) && (
               <p className="text-danger mt-3 text-sm font-semibold">
-                {new Date(user.suspendedUntil!).toLocaleDateString("ko-KR")}까지 신규 예약이
-                제한돼요
+                {formatDateTime(new Date(user.suspendedUntil!))}까지 신규 예약이 제한돼요
               </p>
             )}
           </section>

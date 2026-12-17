@@ -44,10 +44,11 @@ function seed(): Reservation[] {
     const h = hashString(`${room.id}|${date}`);
     const rentable = EQUIPMENT.filter((e) => room.equipment.includes(e.id));
     const rented = h % 3 === 0 && rentable.length ? [rentable[h % rentable.length]] : [];
-    const equipmentPrice = rented.reduce((sum, e) => sum + e.pricePerHour * p.hours, 0);
+    const slots = p.hours * 2;
+    const equipmentPrice = rented.reduce((sum, e) => sum + e.pricePer30min * slots, 0);
     const toTime = (hour: number) =>
       `${String(Math.floor(hour)).padStart(2, "0")}:${hour % 1 ? "30" : "00"}`;
-    const totalPrice = room.pricePerHour * p.hours + equipmentPrice;
+    const totalPrice = room.pricePer30min * slots + equipmentPrice;
     const canceled = p.status === "CANCELED";
     return {
       id: `R${date.replaceAll("-", "")}-${String(100 + i)}`,

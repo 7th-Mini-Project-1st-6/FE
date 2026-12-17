@@ -83,7 +83,8 @@ export async function updateReservation(
 }
 
 /** 결제 대기 예약을 크레딧으로 결제한다. 크레딧이 모자라면 409 에러 */
-export async function payReservation(id: string): Promise<Reservation> {
+/** 크레딧 결제. 응답은 결제 기록이라, 확정된 예약은 fetchReservation 으로 다시 불러온다 */
+export async function payReservation(id: string): Promise<Payment> {
   const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/payment`, {
     method: "POST",
   });

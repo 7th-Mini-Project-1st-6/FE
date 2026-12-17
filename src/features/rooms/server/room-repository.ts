@@ -179,7 +179,7 @@ export async function getRoomAvailability(
       return {
         id: e.id,
         name: e.label,
-        pricePerHour: e.pricePerHour,
+        pricePer30min: e.pricePer30min,
         remaining: slots.map((_, slot) => {
           const r = hashString(`office|${e.id}|${date}|${slot}`) % 8;
           const base = r === 0 ? 0 : r === 1 ? total - 1 : total;

@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { Button } from "@/components/ui";
 import { formatCredit } from "@/lib/credit";
-import { formatDuration, parseDate } from "@/lib/date";
-import { getCancelInfo, isInUse, isPayable, reservationTimes } from "../policy";
+import { formatDateTime, formatDuration, parseDate } from "@/lib/date";
+import { getCancelInfo, getChangeInfo, isInUse, isPayable, reservationTimes } from "../policy";
 import type { Reservation } from "../types";
 import { ReservationStatusBadge } from "./ReservationStatusBadge";
 
@@ -29,6 +29,7 @@ export function ReservationCard({ reservation: r, onCancel, onEdit, onPay, onRev
   const hours = (endAt.getTime() - startAt.getTime()) / 3_600_000;
   const inUse = isInUse(r);
   const cancel = getCancelInfo(r);
+  const change = getChangeInfo(r);
   const pending = r.status === "PENDING_PAYMENT";
 
   return (
@@ -89,8 +90,14 @@ export function ReservationCard({ reservation: r, onCancel, onEdit, onPay, onRev
             {!cancel.paid
               ? "결제 전이라 취소해도 빠지는 크레딧이 없어요."
               : cancel.fullRefund
-                ? "지금 취소하면 크레딧을 모두 돌려받아요."
-                : "시작까지 24시간이 남지 않아 지금 취소하면 크레딧을 돌려받을 수 없어요."}
+                ? `${formatDateTime(cancel.deadline)}까지 취소하면 크레딧을 모두 돌려받아요.`
+                : "반환 기한이 지나 지금 취소하면 크레딧을 돌려받을 수 없어요."}
+            {!pending && !change.changeable && (
+              <>
+                <br />
+                {change.reason}
+              </>
+            )}
           </p>
           <div className="flex shrink-0 gap-2">
             {pending ? (
@@ -98,10 +105,12 @@ export function ReservationCard({ reservation: r, onCancel, onEdit, onPay, onRev
                 결제하기
               </Button>
             ) : (
-              // 변경은 시작 전 확정 예약만
-              <Button variant="secondary" size="sm" onClick={() => onEdit(r)}>
-                예약 변경
-              </Button>
+              // 변경은 시작까지 24시간 이상 남은 예약만
+              change.changeable && (
+                <Button variant="secondary" size="sm" onClick={() => onEdit(r)}>
+                  예약 변경
+                </Button>
+              )
             )}
             <Button variant="secondary" size="sm" onClick={() => onCancel(r)}>
               예약 취소

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Button, IconButton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { useCurrentUser } from "@/features/member/hooks/useCurrentUser";
-import { isSuspended, NO_SHOW_LIMIT, SUSPEND_DAYS } from "@/features/member/types";
+import { isSuspended, NO_SHOW_LIMIT, SUSPEND_HOURS } from "@/features/member/types";
+import { formatDateTime } from "@/lib/date";
 import { parseFilters } from "../../lib/filters";
 import type { RoomDetail } from "../../types";
 import { BookingForm } from "./booking/BookingForm";
@@ -13,7 +14,7 @@ import { PaymentModal } from "./booking/PaymentModal";
 import type { BookingSummary } from "./booking/types";
 
 type Props = {
-  room: Pick<RoomDetail, "id" | "name" | "floor" | "capacity" | "pricePerHour">;
+  room: Pick<RoomDetail, "id" | "type" | "name" | "floor" | "capacity" | "pricePer30min">;
 };
 
 /**
@@ -31,14 +32,14 @@ export function BookingPanel({ room }: Props) {
   // 회원 상태가 바뀌어 예약할 수 없게 되면 접는다
   const open = expanded && !suspended;
   const notice = suspended
-    ? `노쇼 ${NO_SHOW_LIMIT}회로 ${new Date(user!.suspendedUntil!).toLocaleDateString("ko-KR")}까지 신규 예약이 제한돼요. (${SUSPEND_DAYS}일)`
+    ? `노쇼 ${NO_SHOW_LIMIT}회로 ${formatDateTime(new Date(user!.suspendedUntil!))}까지 신규 예약이 제한돼요. (${SUSPEND_HOURS}시간)`
     : null;
 
   const form = open && <BookingForm room={room} initial={conditions} onPay={setSummary} />;
   const price = (
     <>
-      <strong className="font-bold">{room.pricePerHour.toLocaleString()}</strong>원
-      <span className="text-sub"> / 시간</span>
+      <strong className="font-bold">{room.pricePer30min.toLocaleString()}</strong> 크레딧
+      <span className="text-sub"> / 30분</span>
     </>
   );
   const bookButton = (

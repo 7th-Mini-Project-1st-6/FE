@@ -2,7 +2,7 @@
 
 import { Button, Modal } from "@/components/ui";
 import { formatCredit } from "@/lib/credit";
-import { formatLongDate } from "@/lib/date";
+import { formatDateTime, formatLongDate } from "@/lib/date";
 import { REFUND_RULES } from "@/lib/policy";
 import { useCancelReservation } from "../hooks/useCancelReservation";
 import { getCancelInfo } from "../policy";
@@ -52,8 +52,16 @@ export function CancelReservationModal({
           <p className="bg-surface text-sub rounded-xl px-4 py-3 text-sm">
             아직 결제하지 않은 예약이라 취소해도 빠지는 크레딧이 없어요.
           </p>
+        ) : info.cancellable && r.totalPrice === 0 ? (
+          <p className="bg-surface text-sub rounded-xl px-4 py-3 text-sm">
+            무료 예약이라 취소해도 빠지거나 돌려받는 크레딧이 없어요.
+          </p>
         ) : info.cancellable ? (
           <dl className="bg-surface space-y-1.5 rounded-xl px-4 py-3 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-sub">모두 돌려받는 기한</dt>
+              <dd className="tabular-nums">{formatDateTime(info.deadline)}까지</dd>
+            </div>
             <div className="flex justify-between">
               <dt className="text-sub">결제한 크레딧</dt>
               <dd className="tabular-nums">{formatCredit(r.totalPrice)}</dd>

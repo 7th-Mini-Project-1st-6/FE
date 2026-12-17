@@ -122,7 +122,7 @@ export function DateTimeFilterModal({ initial, onApply, onClose }: Props) {
               ? "날짜를 먼저 골라 주세요."
               : timeIncomplete
                 ? "시작과 종료 시간을 모두 골라 주세요."
-                : `최대 ${MAX_BOOKING_HOURS}시간까지 고를 수 있어요. 비워 두면 그날 예약 가능한 시간이 있는 회의실을 보여드려요.`}
+                : `회의실은 최대 ${MAX_BOOKING_HOURS}시간까지 예약할 수 있어요 (1인 좌석은 제한 없음). 비워 두면 그날 예약 가능한 시간이 있는 회의실을 보여드려요.`}
           </p>
         </fieldset>
       </div>

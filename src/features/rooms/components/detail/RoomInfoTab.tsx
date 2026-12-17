@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { formatCredit } from "@/lib/credit";
 import { Icon } from "@/components/ui";
 import { BOOKING_RULES, REFUND_RULES } from "@/lib/policy";
 import { OFFICE_ADDRESS, OFFICE_NAME } from "@/lib/site";
@@ -61,12 +62,16 @@ export function RoomInfoTab({ room }: { room: RoomDetail }) {
               >
                 <Icon name="device" size={18} className="text-accent" />
                 <span className="flex-1">{e.name}</span>
-                <span className="text-sub text-xs">{e.pricePerHour.toLocaleString()}원/시간</span>
+                <span className="text-sub text-xs">{formatCredit(e.pricePer30min)}/30분</span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sub text-sm">이 공간에서 빌릴 수 있는 장비가 없어요.</p>
+          <p className="text-sub text-sm">
+            {room.type === "SEAT"
+              ? "공용 장비는 회의실 예약과 함께만 빌릴 수 있어요."
+              : "이 공간에서 빌릴 수 있는 장비가 없어요."}
+          </p>
         )}
       </InfoSection>
 

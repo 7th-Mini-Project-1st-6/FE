@@ -1,15 +1,13 @@
 /**
- * 공용 장비. 회의실 예약과 함께만 빌릴 수 있고 (단독 대여 불가), 회원 등급과 관계없이 유료다.
- * 대여 시간은 함께 예약한 회의실 이용 시간과 같다.
- * TODO(백엔드): 장비 목록 · 요금은 관리자 등록 값으로 바꾼다.
+ * 공용 장비 (운영 정책 v2.1 요금표, 30분당 크레딧).
+ * 회의실 예약과 함께만 빌릴 수 있고 (단독 대여 · 1인 좌석 불가), Pro 회원도 같은 요금이다.
+ * 대여 시간은 함께 예약한 회의실 이용 시간과 같고, 여러 개면 수량만큼 더한다.
  */
 export const EQUIPMENT = [
-  { id: "projector", label: "빔프로젝터", pricePerHour: 5000 },
-  { id: "monitor", label: "대형 모니터", pricePerHour: 4000 },
-  { id: "webcam", label: "화상회의 카메라", pricePerHour: 3000 },
-  { id: "speakerphone", label: "스피커폰", pricePerHour: 3000 },
-  { id: "mac-adapter", label: "Mac 젠더", pricePerHour: 1000 },
-  { id: "whiteboard", label: "이동식 화이트보드", pricePerHour: 2000 },
+  { id: "projector", label: "빔프로젝터", pricePer30min: 1000 },
+  { id: "webcam", label: "화상회의 카메라", pricePer30min: 1500 },
+  { id: "mac-adapter", label: "Mac 젠더", pricePer30min: 250 },
+  { id: "hdmi-c", label: "HDMI-C 케이블", pricePer30min: 250 },
 ] as const;
 
 export type EquipmentId = (typeof EQUIPMENT)[number]["id"];
@@ -37,9 +35,9 @@ export const TIME_OPTIONS: string[] = Array.from(
   },
 );
 
-export const MAX_PEOPLE = 30;
+export const MAX_PEOPLE = 20;
 export const PAGE_SIZE = 12;
 
 export const EQUIPMENT_PRICE = Object.fromEntries(
-  EQUIPMENT.map((e) => [e.id, e.pricePerHour]),
+  EQUIPMENT.map((e) => [e.id, e.pricePer30min]),
 ) as Record<EquipmentId, number>;

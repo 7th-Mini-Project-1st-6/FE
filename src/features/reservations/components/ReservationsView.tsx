@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/date";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -55,8 +56,8 @@ export function ReservationsView() {
     <div>
       {user && isSuspended(user) && (
         <p className="bg-surface text-danger mb-5 rounded-xl px-4 py-3 text-sm">
-          {new Date(user.suspendedUntil!).toLocaleDateString("ko-KR")}까지 신규 예약이 제한돼요.
-          이미 확정된 예약은 그대로 이용할 수 있어요.
+          {formatDateTime(new Date(user.suspendedUntil!))}까지 신규 예약이 제한돼요. 이미 확정된
+          예약은 취소되지 않고 그대로 체크인할 수 있어요.
         </p>
       )}
 

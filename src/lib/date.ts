@@ -42,3 +42,11 @@ export function formatDuration(hours: number) {
   if (h === 0) return `${m}분`;
   return m ? `${h}시간 ${m}분` : `${h}시간`;
 }
+
+const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
+
+/** Date → "12월 22일 (화) 10:00" */
+export function formatDateTime(d: Date) {
+  const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAY_LABELS[d.getDay()]}) ${time}`;
+}
