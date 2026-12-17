@@ -82,19 +82,25 @@ export async function cancelMyReservation(id: string): Promise<CancelResult | nu
 export async function listPayments(id: string): Promise<Payment[] | null> {
   const r = all().find((x) => x.id === id);
   if (!r) return null;
-  if (!r.paidAt) return [];
+  const payment = toPayment(r);
+  return payment ? [payment] : [];
+}
+
+/** 예약 한 건의 결제 기록 (결제하지 않았으면 null). 백엔드 PaymentResponse 와 같은 모양 */
+function toPayment(r: Reservation): Payment | null {
+  if (!r.paidAt) return null;
   const refunded = r.status === "CANCELED" && !!r.refundAmount;
-  return [
-    {
-      id: `${r.id}-P1`,
-      reservationId: r.id,
-      amount: r.totalPrice,
-      status: refunded ? "REFUNDED" : "PAID",
-      paidAt: r.paidAt,
-      refundedAmount: refunded ? r.refundAmount : null,
-      refundedAt: refunded ? r.canceledAt : null,
-    },
-  ];
+  return {
+    id: `${r.id}-P1`,
+    reservationId: r.id,
+    amount: r.totalPrice,
+    status: refunded ? "REFUNDED" : "PAID",
+    paidAt: r.paidAt,
+    refundedAmount: refunded ? (r.refundAmount ?? 0) : 0,
+    refundedAt: refunded ? r.canceledAt : null,
+    createdAt: r.paidAt,
+    updatedAt: (refunded && r.canceledAt) || r.paidAt,
+  };
 }
 
 export type ReviewResult = { ok: true; reservation: Reservation } | { ok: false; message: string };
@@ -254,9 +260,13 @@ export async function createReservation(
 /**
  * 크레딧 결제 (백엔드 POST /api/reservations/{id}/payment).
  * 결제 대기 예약만, 시작 전에, 예약 규칙을 다시 확인한 뒤 크레딧을 빼고 확정한다.
- * 크레딧이 모자라면 409 이고 예약은 결제 대기로 남는다
+ * 크레딧이 모자라면 409 이고 예약은 결제 대기로 남는다.
+ * 백엔드처럼 예약이 아니라 결제 기록을 돌려준다 (확정은 예약을 다시 불러와 확인)
  */
-export async function payReservation(id: string, now = new Date()): Promise<CreateResult> {
+export type PayResult =
+  { ok: true; payment: Payment } | { ok: false; status: 400 | 403 | 404 | 409; message: string };
+
+export async function payReservation(id: string, now = new Date()): Promise<PayResult> {
   const r = all().find((x) => x.id === id);
   if (!r) return fail(404, "예약을 찾을 수 없어요.");
   if (r.status === "CONFIRMED") return fail(409, "이미 결제한 예약이에요.");
@@ -286,7 +296,7 @@ export async function payReservation(id: string, now = new Date()): Promise<Crea
   }
   r.status = "CONFIRMED";
   r.paidAt = now.toISOString();
-  return { ok: true, reservation: r };
+  return { ok: true, payment: toPayment(r)! };
 }
 
 /**

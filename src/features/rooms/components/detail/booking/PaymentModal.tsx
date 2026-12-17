@@ -64,10 +64,7 @@ export function PaymentModal({
   }
 
   function payFor(id: string) {
-    payment.mutate(
-      { id, roomId: room.id, date: summary.date },
-      { onSuccess: (reservation) => finish(reservation.id) },
-    );
+    payment.mutate({ id, roomId: room.id, date: summary.date }, { onSuccess: () => finish(id) });
   }
 
   function pay() {

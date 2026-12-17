@@ -105,6 +105,9 @@ export type Payment = {
   amount: number;
   status: PaymentStatus;
   paidAt: string | null;
-  refundedAmount: number | null;
+  /** 돌려준 크레딧. 환불하지 않았으면 0 */
+  refundedAmount: number;
   refundedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
