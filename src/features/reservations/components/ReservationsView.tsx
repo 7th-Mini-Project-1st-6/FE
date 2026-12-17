@@ -15,6 +15,7 @@ import {
   type ReservationTab,
 } from "../types";
 import { CancelReservationModal } from "./CancelReservationModal";
+import { EditReservationModal } from "./EditReservationModal";
 import { ReservationCard } from "./ReservationCard";
 import { ReviewModal } from "./ReviewModal";
 
@@ -26,7 +27,7 @@ const EMPTY: Record<ReservationTab, string> = {
 
 /**
  * 예약 현황: 이용 예정 / 지난 예약 / 취소 탭 (?tab=), 더보기로 다음 페이지
- * 예약 변경은 없고, 바꾸려면 취소 후 다시 예약한다 (운영 정책 6장).
+ * 예약 변경은 시작 전 확정 예약만, 결제 금액이 그대로일 때만 된다 (백엔드 규칙과 같음).
  */
 export function ReservationsView() {
   const router = useRouter();
@@ -36,6 +37,7 @@ export function ReservationsView() {
   const tab: ReservationTab = isReservationTab(tabParam) ? tabParam : "upcoming";
   const { data: user } = useCurrentUser();
   const [canceling, setCanceling] = useState<Reservation | null>(null);
+  const [editing, setEditing] = useState<Reservation | null>(null);
   const [reviewing, setReviewing] = useState<Reservation | null>(null);
 
   const { data, status, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
@@ -120,13 +122,17 @@ export function ReservationsView() {
         {items.length > 0 && (
           <div className="space-y-3">
             {tab === "upcoming" && (
-              <p className="text-sub text-xs">예약 시간을 바꾸려면 취소한 뒤 다시 예약해 주세요.</p>
+              <p className="text-sub text-xs">
+                시작 전에는 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꿀 수 있어요. 결제
+                금액이 달라지면 취소한 뒤 다시 예약해 주세요.
+              </p>
             )}
             {items.map((r) => (
               <ReservationCard
                 key={r.id}
                 reservation={r}
                 onCancel={setCanceling}
+                onEdit={setEditing}
                 onReview={setReviewing}
               />
             ))}
@@ -146,6 +152,13 @@ export function ReservationsView() {
 
       {canceling && (
         <CancelReservationModal reservation={canceling} onClose={() => setCanceling(null)} />
+      )}
+      {editing && (
+        <EditReservationModal
+          key={editing.id}
+          reservation={editing}
+          onClose={() => setEditing(null)}
+        />
       )}
       {reviewing && (
         <ReviewModal

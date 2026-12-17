@@ -13,9 +13,7 @@ export type Reservation = {
   room: {
     id: string;
     name: string;
-    branchName: string;
     floor: number;
-    address: string;
   };
   /** YYYY-MM-DD, HH:mm (운영 시간 안, 30분 단위) */
   date: string;
@@ -68,6 +66,9 @@ export type ReservationInput = {
   people: number;
   equipments: Array<{ equipmentId: string; quantity: number }>;
 };
+
+/** 예약 변경: 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비만 바꾼다 */
+export type ReservationUpdateInput = Omit<ReservationInput, "roomId">;
 
 export type ReservationTab = "upcoming" | "past" | "canceled";
 

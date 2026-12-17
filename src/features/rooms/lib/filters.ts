@@ -1,6 +1,6 @@
 import { addDays, isValidDateString, parseDate, toDateString } from "@/lib/date";
 import { BOOKING_WINDOW_DAYS, MAX_BOOKING_HOURS } from "@/lib/policy";
-import { findRegionLabel, MAX_PEOPLE, SLOT_MINUTES, TIME_OPTIONS } from "../constants";
+import { MAX_PEOPLE, SLOT_MINUTES, TIME_OPTIONS } from "../constants";
 import type { RoomFilters } from "../types";
 
 type ParamsLike = { get(name: string): string | null };
@@ -16,16 +16,11 @@ export const MAX_BOOKING_SLOTS = (MAX_BOOKING_HOURS * 60) / SLOT_MINUTES;
 
 export const EMPTY_FILTERS: RoomFilters = {
   q: "",
-  regions: [],
   date: null,
   start: null,
   end: null,
   people: null,
 };
-
-function list(value: string | null) {
-  return value ? value.split(",").filter(Boolean) : [];
-}
 
 /** URL 쿼리 → 필터. 잘못된 값은 버린다 (클라이언트·서버 공용) */
 export function parseFilters(params: ParamsLike): RoomFilters {
@@ -46,7 +41,6 @@ export function parseFilters(params: ParamsLike): RoomFilters {
 
   return {
     q: params.get("q")?.trim() ?? "",
-    regions: list(params.get("region")).filter((id) => findRegionLabel(id) !== null),
     date: validDate,
     start: validTime ? start : null,
     end: validTime ? end : null,
@@ -58,7 +52,6 @@ export function parseFilters(params: ParamsLike): RoomFilters {
 export function toSearchParams(filters: RoomFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (filters.q) params.set("q", filters.q);
-  if (filters.regions.length) params.set("region", filters.regions.join(","));
   if (filters.date) params.set("date", filters.date);
   if (filters.date && filters.start && filters.end) {
     params.set("start", filters.start);

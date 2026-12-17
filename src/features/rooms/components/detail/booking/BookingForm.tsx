@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Calendar, Stepper } from "@/components/ui";
 import { addMinutes, formatDuration, formatLongDate } from "@/lib/date";
 import { MAX_BOOKING_HOURS } from "@/lib/policy";
@@ -15,18 +15,34 @@ import { PayFooter } from "./PayFooter";
 import { TimeSlotPicker } from "./TimeSlotPicker";
 import type { BookingSummary } from "./types";
 
+export type BookingFooterProps = {
+  /** 필수 선택이 끝났을 때의 결제 금액 */
+  total: number | null;
+  disabled: boolean;
+  hint: string | null;
+  /** 지금 고른 내용. 필수 선택 전이면 null */
+  summary: BookingSummary | null;
+  submit: () => void;
+};
+
 type Props = {
   room: Pick<RoomDetail, "id" | "capacity" | "pricePerHour">;
-  /** 메인에서 고른 조건 (날짜 · 시간 · 인원) */
-  initial: Pick<RoomFilters, "date" | "start" | "end" | "people">;
+  /** 메인에서 고른 조건 (날짜 · 시간 · 인원). 예약 변경이면 지금 예약 내용 */
+  initial: Pick<RoomFilters, "date" | "start" | "end" | "people"> & {
+    equipments?: Partial<Record<EquipmentId, number>>;
+  };
   onPay: (summary: BookingSummary) => void;
+  /** 예약 변경: 이 예약이 쓰던 칸 · 장비는 빈 것으로 보고, 시간표에 "현재 예약"으로 표시한다 */
+  editing?: { reservationId: string; date: string; start: string; end: string };
+  /** 하단 버튼 영역을 바꾼다 (기본: 결제 금액 + 결제하기) */
+  renderFooter?: (footer: BookingFooterProps) => ReactNode;
 };
 
 /**
  * 예약: 날짜 → 시간(30분 칸) → 인원 → 공용 장비(선택) → 결제
  * 정책: 오늘부터 14일 뒤까지, 30분 단위, 1회 최대 5시간. 장비는 회의실과 같은 시간만큼 빌린다
  */
-export function BookingForm({ room, initial, onPay }: Props) {
+export function BookingForm({ room, initial, onPay, editing, renderFooter }: Props) {
   const { min: today, max: maxDate } = bookableDateRange();
   // 메인 필터 값은 parseFilters에서 이미 정책 범위로 걸러져 있다
   const initialDate = initial.date;
@@ -42,12 +58,15 @@ export function BookingForm({ room, initial, onPay }: Props) {
     return i >= 0 ? i : null;
   });
   const [notice, setNotice] = useState<string | null>(null);
-  const [quantities, setQuantities] = useState<Partial<Record<EquipmentId, number>>>({});
+  const [quantities, setQuantities] = useState<Partial<Record<EquipmentId, number>>>(
+    initial.equipments ?? {},
+  );
   const [people, setPeople] = useState(Math.min(initial.people ?? 1, room.capacity));
 
   const availability = useQuery({
-    queryKey: ["room-availability", room.id, date],
-    queryFn: () => fetchRoomAvailability(room.id, date!),
+    // 변경 중이면 내 예약을 뺀 시간표라 키를 따로 둔다 (앞부분이 같아 함께 새로고침된다)
+    queryKey: ["room-availability", room.id, date, editing?.reservationId ?? null],
+    queryFn: () => fetchRoomAvailability(room.id, date!, editing?.reservationId),
     enabled: !!date,
   });
   const slots = availability.data?.slots;
@@ -135,6 +154,19 @@ export function BookingForm({ room, initial, onPay }: Props) {
   const totalPrice = roomPrice + equipmentPrice;
 
   const hint = !date ? "날짜를 골라 주세요." : !rangeValid ? "이용 시간을 골라 주세요." : null;
+  const summary: BookingSummary | null = ready
+    ? {
+        date: date!,
+        start: start!,
+        end: end!,
+        hours,
+        people,
+        equipment: rentals,
+        roomPrice,
+        equipmentPrice,
+        totalPrice,
+      }
+    : null;
 
   /** 화면을 오래 열어 둔 사이 시작 시각이 지났을 수 있어 결제 직전에 다시 확인한다 */
   function pay() {
@@ -149,17 +181,7 @@ export function BookingForm({ room, initial, onPay }: Props) {
       setNotice("고른 시간이 이미 지났어요. 다시 골라 주세요.");
       return;
     }
-    onPay({
-      date: date!,
-      start: start!,
-      end: end!,
-      hours,
-      people,
-      equipment: rentals,
-      roomPrice,
-      equipmentPrice,
-      totalPrice,
-    });
+    onPay(summary!);
   }
 
   return (
@@ -189,6 +211,14 @@ export function BookingForm({ room, initial, onPay }: Props) {
           disabledBefore={disabledBefore}
           startIndex={shownStart}
           endIndex={shownEnd}
+          current={
+            editing && editing.date === date
+              ? {
+                  start: TIME_OPTIONS.indexOf(editing.start),
+                  end: TIME_OPTIONS.indexOf(editing.end) - 1,
+                }
+              : null
+          }
           onSelect={selectSlot}
         />
         {notice && <p className="text-danger mt-2 text-xs">{notice}</p>}
@@ -219,7 +249,17 @@ export function BookingForm({ room, initial, onPay }: Props) {
         />
       </FormField>
 
-      <PayFooter total={ready ? totalPrice : null} disabled={!ready} hint={hint} onPay={pay} />
+      {renderFooter ? (
+        renderFooter({
+          total: ready ? totalPrice : null,
+          disabled: !ready,
+          hint,
+          summary,
+          submit: pay,
+        })
+      ) : (
+        <PayFooter total={ready ? totalPrice : null} disabled={!ready} hint={hint} onPay={pay} />
+      )}
     </div>
   );
 }

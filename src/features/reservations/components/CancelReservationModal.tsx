@@ -41,9 +41,7 @@ export function CancelReservationModal({
     >
       <div className="space-y-5 px-5 py-5">
         <div className="text-sm">
-          <p className="font-bold">
-            {r.room.branchName} {r.room.name}
-          </p>
+          <p className="font-bold">{r.room.name}</p>
           <p className="text-sub mt-1">
             {formatLongDate(r.date)} {r.start} ~ {r.end} · {r.people}명
           </p>

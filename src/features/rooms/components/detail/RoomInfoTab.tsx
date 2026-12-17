@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui";
 import { BOOKING_RULES, REFUND_RULES } from "@/lib/policy";
+import { OFFICE_ADDRESS, OFFICE_NAME } from "@/lib/site";
 import type { RoomDetail } from "../../types";
 
 function InfoSection({ title, children }: { title: string; children: ReactNode }) {
@@ -42,9 +43,7 @@ export function RoomInfoTab({ room }: { room: RoomDetail }) {
           <dt className="text-sub">최대 인원</dt>
           <dd>{room.capacity}명</dd>
           <dt className="text-sub">위치</dt>
-          <dd>
-            {room.branchName} {room.floor}층
-          </dd>
+          <dd>{room.floor}층</dd>
           <dt className="text-sub">운영 시간</dt>
           <dd>
             {room.openTime} ~ {room.closeTime}
@@ -95,10 +94,10 @@ export function RoomInfoTab({ room }: { room: RoomDetail }) {
         <p className="flex items-start gap-2 text-sm">
           <Icon name="pin" size={18} className="text-sub mt-0.5 shrink-0" />
           <span>
-            {room.address}
+            {OFFICE_ADDRESS}
             <span className="text-sub">
               {" "}
-              · {room.branchName} {room.floor}층
+              · {OFFICE_NAME} {room.floor}층
             </span>
           </span>
         </p>

@@ -13,7 +13,7 @@ import { PaymentModal } from "./booking/PaymentModal";
 import type { BookingSummary } from "./booking/types";
 
 type Props = {
-  room: Pick<RoomDetail, "id" | "name" | "branchName" | "capacity" | "pricePerHour">;
+  room: Pick<RoomDetail, "id" | "name" | "floor" | "capacity" | "pricePerHour">;
 };
 
 /**

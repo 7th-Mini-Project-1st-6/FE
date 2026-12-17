@@ -17,7 +17,7 @@ export function PaymentModal({
   summary,
   onClose,
 }: {
-  room: Pick<RoomDetail, "id" | "name" | "branchName">;
+  room: Pick<RoomDetail, "id" | "name" | "floor">;
   summary: BookingSummary;
   onClose: () => void;
 }) {
@@ -27,7 +27,7 @@ export function PaymentModal({
   const busy = create.isPending || create.isSuccess;
 
   const rows: Array<[string, string]> = [
-    ["공간", `${room.branchName} ${room.name}`],
+    ["공간", `${room.name} (${room.floor}층)`],
     ["날짜", formatLongDate(summary.date)],
     ["시간", `${summary.start} ~ ${summary.end} (${formatDuration(summary.hours)})`],
     ["인원", `${summary.people}명`],
