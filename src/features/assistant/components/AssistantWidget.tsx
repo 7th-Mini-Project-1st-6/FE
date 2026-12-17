@@ -245,8 +245,8 @@ function MessageView({
 }
 
 const ACTION_LABEL = {
-  CREATE_RESERVATION: { title: "예약 확인", confirm: "예약 확정" },
-  CANCEL_RESERVATION: { title: "취소 확인", confirm: "취소 확정" },
+  CREATE_BOOKING: { title: "예약 확인", confirm: "예약 확정" },
+  CANCEL_BOOKING: { title: "취소 확인", confirm: "취소 확정" },
 } as const;
 
 function ActionCard({

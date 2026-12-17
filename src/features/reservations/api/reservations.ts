@@ -1,4 +1,5 @@
 import type {
+  Payment,
   Reservation,
   ReservationInput,
   ReservationListResponse,
@@ -78,5 +79,20 @@ export async function updateReservation(
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
+  return res.json();
+}
+
+/** 결제 대기 예약을 크레딧으로 결제한다. 크레딧이 모자라면 409 에러 */
+export async function payReservation(id: string): Promise<Reservation> {
+  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/payment`, {
+    method: "POST",
+  });
+  if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
+  return res.json();
+}
+
+export async function fetchPayments(id: string): Promise<Payment[]> {
+  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/payments`);
+  if (!res.ok) throw await readError(res);
   return res.json();
 }

@@ -8,6 +8,7 @@ import { Avatar, Icon, IconButton, Skeleton, type IconName } from "@/components/
 import { GradeBadge } from "@/features/member/components/GradeBadge";
 import { ME_QUERY_KEY, useCurrentUser } from "@/features/member/hooks/useCurrentUser";
 import { isSuspended } from "@/features/member/types";
+import { formatCredit } from "@/lib/credit";
 
 const MENU: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/mypage/profile", label: "내 프로필", icon: "user" },
@@ -69,6 +70,14 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
                 <GradeBadge grade={user.grade} className="mt-1" />
               </div>
             </div>
+            {typeof user.creditBalance === "number" && (
+              <p className="bg-surface mt-3 flex justify-between rounded-xl px-4 py-2.5 text-sm">
+                <span className="text-sub">보유 크레딧</span>
+                <span className="font-semibold tabular-nums">
+                  {formatCredit(user.creditBalance)}
+                </span>
+              </p>
+            )}
             {isSuspended(user) && (
               <p className="text-danger mt-3 text-sm font-semibold">
                 {new Date(user.suspendedUntil!).toLocaleDateString("ko-KR")}까지 신규 예약이

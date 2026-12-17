@@ -3,6 +3,7 @@ import "server-only";
 import { getSession } from "@/lib/session";
 import { findUserById, toCurrentUser, updateStoredUser } from "@/lib/users";
 import type { CurrentUser, UpdateMeInput } from "../types";
+import { creditOf } from "./credit-store";
 
 /**
  * 로그인한 회원 정보 (서버 전용).
@@ -24,12 +25,13 @@ export async function getMe(): Promise<CurrentUser | null> {
   const user = findUserById(session.userId);
   if (!user) return null;
 
-  return toCurrentUser(user);
+  return { ...toCurrentUser(user), creditBalance: creditOf(user.id) };
 }
 
 export async function updateMe(input: UpdateMeInput): Promise<CurrentUser | null> {
   const session = await getSession();
   if (!session) return null;
 
-  return updateStoredUser(session.userId, input);
+  const updated = updateStoredUser(session.userId, input);
+  return updated && { ...updated, creditBalance: creditOf(updated.id) };
 }
