@@ -47,8 +47,9 @@ export function RoomCard({ room, query, showAvailable }: RoomCardProps) {
           </span>
         </div>
         <p className="pt-1 text-sm">
-          <strong className="text-base font-bold">{room.pricePerHour.toLocaleString()}</strong>원{" "}
-          <span className="text-sub">/ 시간</span>
+          <strong className="text-base font-bold">{room.pricePer30min.toLocaleString()}</strong>{" "}
+          크레딧 <span className="text-sub">/ 30분</span>
+          {room.type === "SEAT" && <span className="text-accent text-xs"> · Pro 무료</span>}
         </p>
       </div>
     </Link>

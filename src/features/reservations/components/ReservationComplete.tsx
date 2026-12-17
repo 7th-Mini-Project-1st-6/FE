@@ -4,8 +4,7 @@ import Link from "next/link";
 import { EmptyState, Icon, Skeleton } from "@/components/ui";
 import { useCurrentUser } from "@/features/member/hooks/useCurrentUser";
 import { formatCredit } from "@/lib/credit";
-import { formatDuration, parseDate } from "@/lib/date";
-import { FULL_REFUND_HOURS } from "@/lib/policy";
+import { formatDateTime, formatDuration, parseDate } from "@/lib/date";
 import { OFFICE_NAME } from "@/lib/site";
 import { useReservation } from "../hooks/useReservation";
 import { getCancelInfo, reservationTimes } from "../policy";
@@ -15,10 +14,6 @@ const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 function formatDay(d: Date) {
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`;
-}
-
-function formatDateTime(d: Date) {
-  return `${formatDay(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 const linkBase =
@@ -32,8 +27,7 @@ function cancelNotice(r: Reservation) {
   if (!info.fullRefund) {
     return "시작까지 24시간이 남지 않아 지금 취소하면 크레딧을 돌려받을 수 없어요.";
   }
-  const deadline = new Date(reservationTimes(r).startAt.getTime() - FULL_REFUND_HOURS * 3_600_000);
-  return `${formatDateTime(deadline)}까지 취소하면 크레딧을 모두 돌려받아요.`;
+  return `${formatDateTime(info.deadline)}까지 취소하면 크레딧을 모두 돌려받아요.`;
 }
 
 /** 예약 완료: 예약 번호와 내용. 새로고침해도 예약 번호로 다시 불러온다 */

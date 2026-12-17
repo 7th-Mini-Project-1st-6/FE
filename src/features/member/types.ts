@@ -16,7 +16,7 @@ export function isMemberGrade(value: unknown): value is MemberGrade {
 }
 
 /** 노쇼 · 이용 정지 기준은 운영 정책(lib/policy)을 따른다 */
-export { NO_SHOW_LIMIT, NO_SHOW_RESET_MONTHS, SUSPEND_DAYS } from "@/lib/policy";
+export { NO_SHOW_LIMIT, NO_SHOW_RESET_HOURS, SUSPEND_HOURS } from "@/lib/policy";
 
 export type CurrentUser = {
   id: string;
@@ -27,7 +27,7 @@ export type CurrentUser = {
   profileImageUrl: string | null;
   grade: MemberGrade;
   noShowCount: number;
-  /** 이용 정지 만료일(ISO). 정지 상태가 아니면 null */
+  /** 이용 정지가 끝나는 시각(ISO). 정지 상태가 아니면 null. 정지 중 노쇼가 또 나면 168시간씩 늘어난다 */
   suspendedUntil: string | null;
   /**
    * 보유 크레딧. 결제하면 빠지고, 24시간 이상 전에 취소하면 돌아온다.

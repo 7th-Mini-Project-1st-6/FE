@@ -27,6 +27,13 @@ export type Reservation = {
   equipments: Array<{ id: EquipmentId; name: string; quantity: number }>;
   /** 결제 금액 (1크레딧 = 1원) */
   totalPrice: number;
+  /**
+   * 취소 기준이 되는 시작 시각 "YYYY-MM-DDTHH:mm": 처음 예약과 변경 이력 중 가장 이른 시작.
+   * 예약을 바꿔도 반환 기준이 뒤로 밀리지 않게 한다. 없으면 지금 시작 시각
+   */
+  refundBaseStart?: string;
+  /** Pro 기간에 무료로 잡은 1인 좌석. Pro 가 끝난 뒤 이용일이어도 무료이고, 바꿀 수는 없다 */
+  proFree?: boolean;
   status: ReservationStatus;
   /** 크레딧으로 결제한 시각(ISO). 결제 전이면 null */
   paidAt: string | null;

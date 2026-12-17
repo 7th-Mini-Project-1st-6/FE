@@ -3,6 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Calendar, Stepper } from "@/components/ui";
+import { useCurrentUser } from "@/features/member/hooks/useCurrentUser";
+import { formatCredit } from "@/lib/credit";
 import { addMinutes, formatDuration, formatLongDate } from "@/lib/date";
 import { MAX_BOOKING_HOURS } from "@/lib/policy";
 import { fetchRoomAvailability } from "../../../api/fetchRoomAvailability";
@@ -26,7 +28,7 @@ export type BookingFooterProps = {
 };
 
 type Props = {
-  room: Pick<RoomDetail, "id" | "capacity" | "pricePerHour">;
+  room: Pick<RoomDetail, "id" | "type" | "capacity" | "pricePer30min">;
   /** 메인에서 고른 조건 (날짜 · 시간 · 인원). 예약 변경이면 지금 예약 내용 */
   initial: Pick<RoomFilters, "date" | "start" | "end" | "people"> & {
     equipments?: Partial<Record<EquipmentId, number>>;
@@ -40,7 +42,9 @@ type Props = {
 
 /**
  * 예약: 날짜 → 시간(30분 칸) → 인원 → 공용 장비(선택) → 결제
- * 정책: 오늘부터 14일 뒤까지, 30분 단위, 1회 최대 5시간. 장비는 회의실과 같은 시간만큼 빌린다
+ * 정책 v2.1: 오늘부터 14일 뒤까지, 30분 단위. 회의실은 1회 최대 5시간, 1인 좌석은 제한 없음.
+ * 요금은 30분당 크레딧 x 칸 수. 장비는 회의실과 같은 시간만큼 수량별로 더한다.
+ * Pro 회원은 1인 좌석이 무료다 (회의실 · 장비는 같은 요금). 최종 금액은 서버가 다시 계산한다
  */
 export function BookingForm({ room, initial, onPay, editing, renderFooter }: Props) {
   const { min: today, max: maxDate } = bookableDateRange();
@@ -58,6 +62,11 @@ export function BookingForm({ room, initial, onPay, editing, renderFooter }: Pro
     return i >= 0 ? i : null;
   });
   const [notice, setNotice] = useState<string | null>(null);
+  const { data: user } = useCurrentUser();
+  const seat = room.type === "SEAT";
+  // 1인 좌석은 운영 시간 안에서 이용 시간 제한이 없다
+  const maxSlots = seat ? TIME_OPTIONS.length - 1 : MAX_BOOKING_SLOTS;
+  const proFree = seat && user?.grade === "PRO";
   const [quantities, setQuantities] = useState<Partial<Record<EquipmentId, number>>>(
     initial.equipments ?? {},
   );
@@ -90,7 +99,7 @@ export function BookingForm({ room, initial, onPay, editing, renderFooter }: Pro
     startIndex !== null &&
     endIndex !== null &&
     endIndex >= startIndex &&
-    endIndex - startIndex + 1 <= MAX_BOOKING_SLOTS &&
+    endIndex - startIndex + 1 <= maxSlots &&
     rangeFree(startIndex, endIndex);
   const shownStart = rangeValid ? startIndex : null;
   const shownEnd = rangeValid ? endIndex : null;
@@ -113,8 +122,8 @@ export function BookingForm({ room, initial, onPay, editing, renderFooter }: Pro
       setEndIndex(null);
       return;
     }
-    if (i - shownStart + 1 > MAX_BOOKING_SLOTS) {
-      setNotice(`1회 예약은 최대 ${MAX_BOOKING_HOURS}시간까지 할 수 있어요.`);
+    if (i - shownStart + 1 > maxSlots) {
+      setNotice(`회의실은 1회 최대 ${MAX_BOOKING_HOURS}시간까지 예약할 수 있어요.`);
       return;
     }
     if (rangeFree(shownStart, i)) setEndIndex(i);
@@ -136,7 +145,7 @@ export function BookingForm({ room, initial, onPay, editing, renderFooter }: Pro
       ? availability.data.equipments.map((e) => ({
           id: e.id,
           label: e.name,
-          pricePerHour: e.pricePerHour,
+          pricePer30min: e.pricePer30min,
           available: Math.min(...e.remaining.slice(startIndex!, endIndex! + 1)),
         }))
       : null;
@@ -147,9 +156,9 @@ export function BookingForm({ room, initial, onPay, editing, renderFooter }: Pro
       id: e.id,
       label: e.label,
       quantity: e.quantity,
-      price: e.pricePerHour * e.quantity * hours,
+      price: e.pricePer30min * e.quantity * slotCount,
     }));
-  const roomPrice = room.pricePerHour * hours;
+  const roomPrice = proFree ? 0 : room.pricePer30min * slotCount;
   const equipmentPrice = rentals.reduce((sum, e) => sum + e.price, 0);
   const totalPrice = roomPrice + equipmentPrice;
 
@@ -219,8 +228,10 @@ export function BookingForm({ room, initial, onPay, editing, renderFooter }: Pro
                 }
               : null
           }
+          maxHours={seat ? null : MAX_BOOKING_HOURS}
           onSelect={selectSlot}
         />
+        {proFree && <p className="text-accent mt-2 text-xs">Pro 기간이라 1인 좌석은 무료예요.</p>}
         {notice && <p className="text-danger mt-2 text-xs">{notice}</p>}
       </FormField>
 
@@ -238,16 +249,19 @@ export function BookingForm({ room, initial, onPay, editing, renderFooter }: Pro
         </div>
       </FormField>
 
-      <FormField
-        title="공용 장비 대여 (선택)"
-        value={rentals.length ? `${equipmentPrice.toLocaleString()}원` : undefined}
-      >
-        <EquipmentPicker
-          options={equipmentOptions}
-          quantities={quantities}
-          onChange={(id, q) => setQuantities((prev) => ({ ...prev, [id]: q }))}
-        />
-      </FormField>
+      {/* 공용 장비는 회의실 예약과 함께만 빌린다 (1인 좌석은 없음) */}
+      {!seat && (
+        <FormField
+          title="공용 장비 대여 (선택)"
+          value={rentals.length ? formatCredit(equipmentPrice) : undefined}
+        >
+          <EquipmentPicker
+            options={equipmentOptions}
+            quantities={quantities}
+            onChange={(id, q) => setQuantities((prev) => ({ ...prev, [id]: q }))}
+          />
+        </FormField>
+      )}
 
       {renderFooter ? (
         renderFooter({

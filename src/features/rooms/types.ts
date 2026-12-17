@@ -1,14 +1,18 @@
 import type { EquipmentId } from "./constants";
 
+/** SEAT: 1인 좌석 (이용 시간 제한 없음, Pro 기간 무료) · ROOM: 회의실 (1회 최대 5시간) */
+export type RoomType = "SEAT" | "ROOM";
+
 /** 목록 카드에 필요한 회의실 요약 정보 */
 export type RoomSummary = {
   id: string;
   name: string;
+  type: RoomType;
   /** 공유오피스 안의 층 */
   floor: number;
   capacity: number;
-  /** 시간당 이용 요금 (원) */
-  pricePerHour: number;
+  /** 30분당 이용 요금 (크레딧, 1크레딧 = 1원). 백엔드 pricePer30min */
+  pricePer30min: number;
   rating: number;
   reviewCount: number;
   imageUrl: string | null;
@@ -40,8 +44,8 @@ export type RoomListResponse = {
 export type RoomEquipment = {
   id: EquipmentId;
   name: string;
-  /** 시간당 대여료 (원) */
-  pricePerHour: number;
+  /** 30분당 대여료 (크레딧) */
+  pricePer30min: number;
 };
 
 export type RoomDetail = RoomSummary & {

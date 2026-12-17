@@ -1,12 +1,13 @@
 "use client";
 
+import { formatCredit } from "@/lib/credit";
 import { Stepper } from "@/components/ui";
 import type { EquipmentId } from "../../../constants";
 
 export type EquipmentOption = {
   id: EquipmentId;
   label: string;
-  pricePerHour: number;
+  pricePer30min: number;
   /** 고른 시간 동안 빌릴 수 있는 수량 (칸별 남은 수량의 최솟값) */
   available: number;
 };
@@ -37,7 +38,7 @@ export function EquipmentPicker({ options, quantities, onChange }: Props) {
           <div className="min-w-0">
             <p className="text-sm font-medium">{item.label}</p>
             <p className="text-sub text-xs">
-              {item.pricePerHour.toLocaleString()}원 / 시간 ·{" "}
+              {formatCredit(item.pricePer30min)} / 30분 ·{" "}
               {item.available > 0 ? `남은 수량 ${item.available}개` : "이 시간에는 대여 불가"}
             </p>
           </div>

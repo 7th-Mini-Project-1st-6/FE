@@ -2,13 +2,20 @@ import "server-only";
 import { deductCredit, restoreCredit } from "@/features/member/server/credit-store";
 import { getMe } from "@/features/member/server/member-repository";
 import { isSuspended } from "@/features/member/types";
-import { SLOT_MINUTES, TIME_OPTIONS } from "@/features/rooms/constants";
+import { TIME_OPTIONS } from "@/features/rooms/constants";
 import { bookableDateRange, MAX_BOOKING_SLOTS } from "@/features/rooms/lib/filters";
 import { getRoomAvailability, getRoomDetail } from "@/features/rooms/server/room-repository";
 import { addWrittenReview } from "@/features/rooms/server/written-reviews";
 import { isValidDateString } from "@/lib/date";
 import { formatCredit } from "@/lib/credit";
-import { getCancelInfo, isOpen, reservationTimes } from "../policy";
+import {
+  getCancelInfo,
+  getChangeInfo,
+  isChangeableTime,
+  isOpen,
+  reservationTimes,
+} from "../policy";
+import { CHANGE_MIN_HOURS } from "@/lib/policy";
 import type {
   Payment,
   Reservation,
@@ -145,6 +152,8 @@ const fail = (status: Fail["status"], message: string): Fail => ({
 type Checked = {
   room: NonNullable<Awaited<ReturnType<typeof getRoomDetail>>>;
   rentals: Reservation["equipments"];
+  /** Pro 기간에 무료로 잡은 1인 좌석 */
+  proFree: boolean;
   totalPrice: number;
 };
 
@@ -161,6 +170,8 @@ async function checkBooking(
   if (!room) return fail(404, "공간을 찾을 수 없어요.");
 
   const me = await getMe();
+  // Pro 기간에는 1인 좌석이 무료 (회의실 · 장비는 Basic과 같은 요금)
+  const proFree = room.type === "SEAT" && me?.grade === "PRO";
   if (me && isSuspended(me, now)) {
     return fail(403, "노쇼 누적으로 이용이 정지돼 예약하거나 바꿀 수 없어요.");
   }
@@ -173,7 +184,13 @@ async function checkBooking(
   const from = TIME_OPTIONS.indexOf(input.start);
   const to = TIME_OPTIONS.indexOf(input.end);
   if (from < 0 || to < 0 || to <= from) return fail(400, "이용 시간을 다시 골라 주세요.");
-  if (to - from > MAX_BOOKING_SLOTS) return fail(400, "1회 예약은 최대 5시간까지 할 수 있어요.");
+  // 1인 좌석은 이용 시간 제한이 없고, 회의실 · 장비는 1회 최대 5시간
+  if (room.type !== "SEAT" && to - from > MAX_BOOKING_SLOTS) {
+    return fail(400, "회의실은 1회 최대 5시간까지 예약할 수 있어요.");
+  }
+  if (room.type === "SEAT" && input.equipments?.length) {
+    return fail(400, "공용 장비는 회의실 예약과 함께만 빌릴 수 있어요.");
+  }
   if (reservationTimes(input).startAt <= now) {
     return fail(400, "이미 시작한 시간은 예약할 수 없어요.");
   }
@@ -189,7 +206,8 @@ async function checkBooking(
     return fail(409, "방금 다른 예약이 들어온 시간이에요. 시간을 다시 골라 주세요.");
   }
 
-  const hours = ((to - from) * SLOT_MINUTES) / 60;
+  // 요금은 30분 칸 수 x 30분당 요금 (장비는 수량만큼)
+  const slots = to - from;
   const rentals: Reservation["equipments"] = [];
   let equipmentPrice = 0;
   for (const { equipmentId, quantity } of input.equipments ?? []) {
@@ -203,7 +221,7 @@ async function checkBooking(
       return fail(409, `${stock.name}는 이 시간에 ${available}개까지 빌릴 수 있어요.`);
     }
     rentals.push({ id: stock.id, name: stock.name, quantity });
-    equipmentPrice += stock.pricePerHour * quantity * hours;
+    equipmentPrice += stock.pricePer30min * quantity * slots;
   }
 
   // 내 다른 예약과 겹치는지
@@ -217,7 +235,12 @@ async function checkBooking(
 
   return {
     ok: true,
-    value: { room, rentals, totalPrice: room.pricePerHour * hours + equipmentPrice },
+    value: {
+      room,
+      rentals,
+      proFree,
+      totalPrice: (proFree ? 0 : room.pricePer30min * slots) + equipmentPrice,
+    },
   };
 }
 
@@ -232,7 +255,7 @@ export async function createReservation(
 ): Promise<CreateResult> {
   const checked = await checkBooking(input, now);
   if (!checked.ok) return checked;
-  const { room, rentals, totalPrice } = checked.value;
+  const { room, rentals, totalPrice, proFree } = checked.value;
 
   const reservation: Reservation = {
     id: nextReservationId(input.date),
@@ -247,6 +270,7 @@ export async function createReservation(
     people: input.people,
     equipments: rentals,
     totalPrice,
+    proFree,
     status: totalPrice > 0 ? "PENDING_PAYMENT" : "CONFIRMED",
     paidAt: null,
     canceledAt: null,
@@ -300,8 +324,10 @@ export async function payReservation(id: string, now = new Date()): Promise<PayR
 }
 
 /**
- * 예약 변경 (백엔드 PATCH /api/reservations/{id} 와 같은 규칙).
- * - 시작 전 결제 대기 · 확정 예약만, 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꾼다
+ * 예약 변경 (백엔드 PATCH /api/reservations/{id}, 운영 정책 v2.1).
+ * - 결제 대기 · 확정 예약만, 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꾼다
+ * - 지금 예약과 바꿀 예약 모두 시작까지 24시간 이상 남아야 한다
+ * - 취소 기준(refundBaseStart)은 가장 이른 시작 시각으로 남아 뒤로 밀리지 않는다
  * - 확정 예약은 결제 금액이 달라지면 바꿀 수 없다 (409). 다르면 취소 후 다시 예약
  * - 결제 대기 예약은 금액이 달라져도 된다 (결제할 금액이 바뀐다)
  */
@@ -312,9 +338,18 @@ export async function updateReservation(
 ): Promise<CreateResult> {
   const r = all().find((x) => x.id === id);
   if (!r) return fail(404, "예약을 찾을 수 없어요.");
-  if (!isOpen(r)) return fail(409, "결제 대기 · 확정 예약만 바꿀 수 있어요.");
-  if (reservationTimes(r).startAt <= now) {
-    return fail(409, "예약 시작 시각이 지나 바꿀 수 없어요.");
+  const change = getChangeInfo(r, now);
+  if (!change.changeable) return fail(409, change.reason);
+  if (!isChangeableTime(reservationTimes({ ...input, end: input.start }).startAt, now)) {
+    return fail(409, `바꿀 예약도 시작까지 ${CHANGE_MIN_HOURS}시간 이상 남아야 해요.`);
+  }
+
+  // Pro 기간에 무료로 잡은 1인 좌석은 Pro 가 끝나면 바꿀 수 없다 (취소 뒤 새 예약은 지금 요금)
+  if (r.proFree && (await getMe())?.grade !== "PRO") {
+    return fail(
+      409,
+      "Pro 기간이 끝나 무료 1인 좌석 예약은 바꿀 수 없어요. 취소한 뒤 새로 예약하면 지금 요금이 적용돼요.",
+    );
   }
 
   const checked = await checkBooking({ ...input, roomId: r.room.id }, now, id);
@@ -324,6 +359,10 @@ export async function updateReservation(
     return fail(409, "요금이 달라지는 변경은 할 수 없어요. 취소한 뒤 다시 예약해 주세요.");
   }
 
+  // 취소 기준은 처음 예약과 변경 이력 중 가장 이른 시작 시각으로 고정한다
+  const before = `${r.date}T${r.start}`;
+  const after = `${input.date}T${input.start}`;
+  r.refundBaseStart = [r.refundBaseStart ?? before, before, after].sort()[0];
   r.date = input.date;
   r.start = input.start;
   r.end = input.end;

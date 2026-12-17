@@ -10,6 +10,7 @@ import {
   listMyReservations,
 } from "@/features/reservations/server/reservation-repository";
 import type { ReservationInput } from "@/features/reservations/types";
+import { EQUIPMENT } from "@/features/rooms/constants";
 import { bookableDateRange } from "@/features/rooms/lib/filters";
 import { searchRooms } from "@/features/rooms/server/room-repository";
 import { formatCredit } from "@/lib/credit";
@@ -20,8 +21,11 @@ import {
   CLOSE_HOUR,
   NO_SHOW_LIMIT,
   OPEN_HOUR,
+  PRO_DAYS,
+  PRO_FEE,
   REFUND_RULES,
-  SUSPEND_DAYS,
+  NO_SHOW_RESET_HOURS,
+  SUSPEND_HOURS,
 } from "@/lib/policy";
 import { mockRooms } from "@/mocks/rooms";
 import type { ConfirmResult, PreparedAction } from "../types";
@@ -57,7 +61,6 @@ const LOGIN_REPLY: Reply = {
 };
 
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-const won = (n: number) => `${n.toLocaleString()}원`;
 const has = (text: string, ...words: string[]) => words.some((w) => text.includes(w));
 
 /** "오늘 · 내일 · 모레 · 12월 18일 · 12/18" → YYYY-MM-DD */
@@ -109,18 +112,53 @@ function prepare(entry: Pending, action: Omit<PreparedAction, "confirmationToken
   return { ...action, confirmationToken: token };
 }
 
+/** 요금표 (운영 정책 v2.1, 30분당 크레딧) */
+function answerPrices(): Reply {
+  const kinds = new Map<string, number>();
+  for (const r of mockRooms) kinds.set(r.name.replace(/\s+\S+$/, ""), r.pricePer30min);
+  const rooms = [...kinds].map(([name, price]) => `• ${name} ${formatCredit(price)} / 30분`);
+  const equipment = EQUIPMENT.map((e) => `• ${e.label} ${formatCredit(e.pricePer30min)} / 30분`);
+  return {
+    status: "운영 정책을 찾는 중",
+    answer: [
+      "요금표예요 (1크레딧 = 1원, 30분 단위로 계산해요).",
+      ...rooms,
+      "공용 장비 (회의실과 함께만, 예약 시간만큼 수량별로 더해요)",
+      ...equipment,
+      "Pro 회원은 Pro 기간 동안 1인 좌석이 무료이고, 회의실 · 장비는 같은 요금이에요. 별도 할인율은 없어요.",
+    ].join("\n"),
+  };
+}
+
+/** Pro 이용 규칙 (운영 정책 v2.1) */
+function answerPro(): Reply {
+  return {
+    status: "운영 정책을 찾는 중",
+    answer: [
+      `Pro는 ${PRO_DAYS}일에 ${formatCredit(PRO_FEE)}이에요. 신청할 때 한 번에 빠져요.`,
+      "• Pro 기간 동안 1인 좌석을 시간 제한 없이 무료로 쓸 수 있어요.",
+      "• 회의실과 공용 장비는 Basic과 같은 요금이에요. 별도 할인율은 없어요.",
+      `• 신청한 날을 1일 차로 ${PRO_DAYS}일째가 끝나면(다음 날 00:00) Basic으로 돌아가요. 자동 갱신은 없어요.`,
+      "• 중간에 그만둬도 남은 기간 이용료는 돌려받을 수 없어요.",
+    ].join("\n"),
+  };
+}
+
 async function answerPolicy(text: string): Promise<Reply> {
   if (has(text, "노쇼", "정지", "체크인")) {
     return {
       status: "운영 정책을 찾는 중",
       answer: [
         `예약 시작 후 ${CHECK_IN_GRACE_MINUTES}분 안에 체크인하지 않으면 노쇼로 처리돼요.`,
-        `노쇼가 ${NO_SHOW_LIMIT}번 쌓이면 ${SUSPEND_DAYS}일 동안 새 예약을 할 수 없어요. 이미 확정된 예약은 그대로 이용할 수 있어요.`,
+        `예약 시작 시각부터 체크인할 수 있어요. 미리 체크인할 수는 없어요.`,
+        `노쇼가 ${NO_SHOW_LIMIT}번 쌓이면 ${SUSPEND_HOURS}시간(7일) 동안 새 예약을 할 수 없어요. ${NO_SHOW_LIMIT}번이 되기 전에는 정지되지 않아요.`,
+        `정지 중에도 이미 확정된 예약은 취소되지 않고 체크인할 수 있어요. 정지 중에 노쇼가 또 나면 정지가 ${SUSPEND_HOURS}시간 더 늘어나요.`,
+        `노쇼 횟수는 정지가 풀리고 ${NO_SHOW_RESET_HOURS}시간(30일) 뒤에 초기화돼요.`,
         "노쇼 처리된 예약은 취소하거나 환불받을 수 없어요.",
       ].join("\n"),
     };
   }
-  if (has(text, "환불", "취소 규정", "위약금")) {
+  if (has(text, "환불", "돌려받", "취소 규정", "위약금")) {
     return {
       status: "운영 정책을 찾는 중",
       answer: `취소 · 환불 규정이에요.\n${REFUND_RULES.map((r) => `• ${r}`).join("\n")}\n\n취소는 마이페이지 › 예약 현황에서 할 수 있어요. "R로 시작하는 예약 번호 취소해 줘"라고 말해도 돼요.`,
@@ -175,11 +213,12 @@ async function answerAvailability(text: string, now: Date): Promise<Reply> {
     };
   }
   const lines = items.map(
-    (r) => `• ${r.name} (${r.floor}층) · 최대 ${r.capacity}명 · 시간당 ${won(r.pricePerHour)}`,
+    (r) =>
+      `• ${r.name} (${r.floor}층) · 최대 ${r.capacity}명 · ${formatCredit(r.pricePer30min)} / 30분`,
   );
   return {
     status: "빈 공간을 찾는 중",
-    answer: `${when}에 예약할 수 있는 공간이에요.\n${lines.join("\n")}\n\n"미팅룸 301 예약해 줘"처럼 말하면 예약을 도와드릴게요.`,
+    answer: `${when}에 예약할 수 있는 공간이에요.\n${lines.join("\n")}\n\n"6인실 A 예약해 줘"처럼 말하면 예약을 도와드릴게요.`,
   };
 }
 
@@ -188,6 +227,7 @@ async function answerCreate(
   now: Date,
   userId: string,
   creditBalance: number,
+  grade: string,
   conversationId: string,
 ): Promise<Reply> {
   const status = "예약을 준비하는 중";
@@ -198,16 +238,18 @@ async function answerCreate(
     const missing = [!room && "공간 이름", !date && "날짜", !time && "시간"].filter(Boolean);
     return {
       status,
-      answer: `예약하려면 ${missing.join(", ")}을 알려 주세요. 예: "미팅룸 301 내일 오후 2시부터 4시 예약해 줘"`,
+      answer: `예약하려면 ${missing.join(", ")}을 알려 주세요. 예: "6인실 A 내일 오후 2시부터 4시 예약해 줘"`,
     };
   }
   if (time.start < `${String(OPEN_HOUR).padStart(2, "0")}:00` || time.end > `${CLOSE_HOUR}:00`) {
     return { status, answer: `운영 시간(${OPEN_HOUR}:00~${CLOSE_HOUR}:00) 안에서 골라 주세요.` };
   }
   const people = Math.min(parsePeople(text) ?? 1, room.capacity);
-  const hours = (toMinutes(time.end) - toMinutes(time.start)) / 60;
-  const price = room.pricePerHour * hours;
-  if (creditBalance < price) {
+  const slots = (toMinutes(time.end) - toMinutes(time.start)) / 30;
+  // Pro 기간에는 1인 좌석이 무료 (회의실 · 장비는 같은 요금)
+  const proFree = room.type === "SEAT" && grade === "PRO";
+  const price = proFree ? 0 : room.pricePer30min * slots;
+  if (price > 0 && creditBalance < price) {
     return {
       status,
       answer: `크레딧이 부족해 예약할 수 없어요. 필요한 크레딧은 ${formatCredit(price)}, 보유 크레딧은 ${formatCredit(creditBalance)}이에요.`,
@@ -232,7 +274,9 @@ async function answerCreate(
     {
       actionType: "CREATE_BOOKING",
       summary: `${room.name} (${room.floor}층) · ${formatLongDate(date)} ${time.start}~${time.end} · ${people}명 · ${formatCredit(price)}`,
-      instruction: `내용이 맞으면 [예약 확정]을 눌러 주세요. 보유 크레딧 ${formatCredit(creditBalance)}에서 ${formatCredit(price)}이 결제돼요.`,
+      instruction: proFree
+        ? "내용이 맞으면 [예약 확정]을 눌러 주세요. Pro 기간이라 1인 좌석은 무료예요."
+        : `내용이 맞으면 [예약 확정]을 눌러 주세요. 보유 크레딧 ${formatCredit(creditBalance)}에서 ${formatCredit(price)}이 결제돼요.`,
     },
   );
   return {
@@ -270,7 +314,7 @@ async function answerCancel(text: string, userId: string, conversationId: string
         ? "아직 결제하지 않은 예약이라 빠지는 크레딧이 없어요. 취소하려면 [취소 확정]을 눌러 주세요."
         : info.fullRefund
           ? "지금 취소하면 결제한 크레딧을 모두 돌려받아요. 취소하려면 [취소 확정]을 눌러 주세요."
-          : "시작까지 24시간이 남지 않아 크레딧을 돌려받을 수 없어요. 그래도 취소하려면 [취소 확정]을 눌러 주세요.",
+          : "반환 기한(시작 24시간 전)이 지나 크레딧을 돌려받을 수 없어요. 그래도 취소하려면 [취소 확정]을 눌러 주세요.",
     },
   );
   return { status, answer: "아래 예약을 취소할까요?", action };
@@ -289,7 +333,7 @@ export async function reply(
     return {
       status: "",
       answer:
-        "예약 변경은 마이페이지 › 예약 현황에서 [예약 변경]을 눌러 할 수 있어요.\n• 시작 전 확정 예약만, 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꿀 수 있어요.\n• 결제 금액이 달라지는 변경은 안 돼요. 그럴 때는 취소한 뒤 다시 예약해 주세요.",
+        "예약 변경은 마이페이지 › 예약 현황에서 [예약 변경]을 눌러 할 수 있어요.\n• 같은 공간 안에서 날짜 · 시간 · 인원 · 장비를 바꿀 수 있어요.\n• 지금 예약과 바꿀 예약 모두 시작까지 24시간 이상 남아야 해요.\n• 요금이 달라지는 변경은 할 수 없어요. 취소한 뒤 다시 예약해 주세요.\n• 바꿔도 크레딧을 모두 돌려받는 취소 기한은 처음 예약 시각의 24시간 전으로 그대로예요.",
     };
   }
   if (has(text, "크레딧", "잔액", "결제")) {
@@ -307,7 +351,9 @@ export async function reply(
     return me ? answerCancel(text, me.id, conversationId) : LOGIN_REPLY;
   }
   if (has(text, "예약해", "예약 해", "예약할래", "잡아 줘", "잡아줘")) {
-    return me ? answerCreate(text, now, me.id, me.creditBalance ?? 0, conversationId) : LOGIN_REPLY;
+    return me
+      ? answerCreate(text, now, me.id, me.creditBalance ?? 0, me.grade, conversationId)
+      : LOGIN_REPLY;
   }
   if (has(text, "내 예약", "예약 내역", "예약 목록", "예약 현황")) {
     return me ? answerMyReservations() : LOGIN_REPLY;
@@ -315,6 +361,9 @@ export async function reply(
   if (has(text, "빈 ", "비어", "예약 가능", "남은", "자리")) {
     return answerAvailability(text, now);
   }
+  if (has(text, "환불", "돌려받")) return answerPolicy(text);
+  if (has(text, "요금", "가격", "요금표")) return answerPrices();
+  if (has(text, "Pro", "pro", "프로", "입주 회원")) return answerPro();
   if (
     has(
       text,
@@ -338,7 +387,7 @@ export async function reply(
   return {
     status: "",
     answer:
-      "아직 그 질문에는 답하기 어려워요. 이런 걸 물어볼 수 있어요.\n• 예약 · 취소 · 환불 규정\n• 내 예약 보여 줘\n• 내일 오후 2시에 빈 회의실 있어?\n• 미팅룸 301 내일 2시 예약해 줘",
+      "아직 그 질문에는 답하기 어려워요. 이런 걸 물어볼 수 있어요.\n• 예약 · 취소 · 환불 규정\n• 내 예약 보여 줘\n• 내일 오후 2시에 빈 회의실 있어?\n• 6인실 A 내일 2시 예약해 줘\n• 요금표 알려 줘",
   };
 }
 

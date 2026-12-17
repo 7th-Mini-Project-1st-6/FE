@@ -6,7 +6,9 @@ import { Button, EmptyState, Modal, Skeleton } from "@/components/ui";
 import { fetchRoomDetail } from "@/features/rooms/api/fetchRoomDetail";
 import { BookingForm } from "@/features/rooms/components/detail/booking/BookingForm";
 import type { BookingSummary } from "@/features/rooms/components/detail/booking/types";
-import { formatLongDate } from "@/lib/date";
+import { formatDateTime, formatLongDate } from "@/lib/date";
+import { CHANGE_MIN_HOURS } from "@/lib/policy";
+import { isChangeableTime, refundDeadline } from "../policy";
 import { useUpdateReservation } from "../hooks/useUpdateReservation";
 import type { Reservation } from "../types";
 
@@ -27,8 +29,9 @@ function isSame(r: Reservation, s: BookingSummary) {
 }
 
 /**
- * 예약 변경 (백엔드 규칙과 같음).
- * 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꾸고, 결제 금액이 그대로일 때만 바꿀 수 있다.
+ * 예약 변경 (운영 정책 v2.1, 백엔드 규칙과 같음).
+ * 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꾸고, 확정 예약은 결제 금액이 그대로일 때만 바꿀 수 있다.
+ * 지금 예약과 바꿀 예약 모두 시작까지 24시간 이상 남아야 하고, 취소 기준 시각은 바꿔도 그대로다.
  */
 export function EditReservationModal({
   reservation: r,
@@ -68,8 +71,17 @@ export function EditReservationModal({
           </p>
         </div>
         <p className="text-sub mt-3 text-xs leading-5">
-          같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꿀 수 있어요. 결제 금액이 달라지는 변경은
-          할 수 없으니, 그럴 때는 취소한 뒤 다시 예약해 주세요.
+          같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꿀 수 있어요. 바꿀 예약도 시작까지{" "}
+          {CHANGE_MIN_HOURS}시간 이상 남아야 하고, 결제 금액이 달라지는 변경은 할 수 없어요. 그럴
+          때는 취소한 뒤 다시 예약해 주세요.
+          {r.status === "CONFIRMED" && (
+            <>
+              {" "}
+              바꿔도 크레딧을 모두 돌려받는 취소 기한은{" "}
+              <strong className="text-fg">{formatDateTime(refundDeadline(r))}</strong>까지로
+              그대로예요.
+            </>
+          )}
         </p>
       </div>
 
@@ -99,14 +111,20 @@ export function EditReservationModal({
             onPay={submit}
             renderFooter={({ total, disabled, hint, summary, submit }) => {
               const unchanged = !!summary && isSame(r, summary);
-              const priceChanged = total !== null && total !== r.totalPrice;
+              const priceChanged =
+                r.status === "CONFIRMED" && total !== null && total !== r.totalPrice;
+              const tooSoon =
+                !!summary && !isChangeableTime(new Date(`${summary.date}T${summary.start}:00`));
+              const blocked = priceChanged || tooSoon;
               const message = update.isError
                 ? update.error.message
                 : priceChanged
                   ? "요금이 달라지는 변경은 할 수 없어요. 취소한 뒤 다시 예약해 주세요."
-                  : unchanged
-                    ? "바뀐 내용이 없어요."
-                    : hint;
+                  : tooSoon
+                    ? `바꿀 예약도 시작까지 ${CHANGE_MIN_HOURS}시간 이상 남아야 해요.`
+                    : unchanged
+                      ? "바뀐 내용이 없어요."
+                      : hint;
               return (
                 <div className="border-border bg-bg sticky bottom-0 border-t pt-4 pb-4">
                   <dl className="mb-3 space-y-1 text-sm">
@@ -124,7 +142,7 @@ export function EditReservationModal({
                   <Button
                     size="lg"
                     block
-                    disabled={disabled || priceChanged || unchanged || update.isPending}
+                    disabled={disabled || blocked || unchanged || update.isPending}
                     onClick={() => {
                       update.reset();
                       submit();
@@ -134,9 +152,9 @@ export function EditReservationModal({
                   </Button>
                   {message && (
                     <p
-                      role={update.isError || priceChanged ? "alert" : undefined}
+                      role={update.isError || blocked ? "alert" : undefined}
                       className={
-                        update.isError || priceChanged
+                        update.isError || blocked
                           ? "text-danger mt-2 text-center text-xs"
                           : "text-sub mt-2 text-center text-xs"
                       }
