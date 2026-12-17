@@ -34,12 +34,8 @@ export function RoomCard({ room, query, showAvailable }: RoomCardProps) {
       </div>
 
       <div className="mt-3 space-y-1">
-        <p className="text-sub text-xs">
-          {room.areaLabel} · {room.floor}층
-        </p>
-        <h3 className="line-clamp-1 font-semibold group-hover:underline">
-          {room.branchName} {room.name}
-        </h3>
+        <p className="text-sub text-xs">{room.floor}층</p>
+        <h3 className="line-clamp-1 font-semibold group-hover:underline">{room.name}</h3>
         <div className="text-sub flex items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-0.5">
             <Icon name="users" size={13} />
@@ -51,8 +47,9 @@ export function RoomCard({ room, query, showAvailable }: RoomCardProps) {
           </span>
         </div>
         <p className="pt-1 text-sm">
-          <strong className="text-base font-bold">{room.pricePerHour.toLocaleString()}</strong>원{" "}
-          <span className="text-sub">/ 시간</span>
+          <strong className="text-base font-bold">{room.pricePer30min.toLocaleString()}</strong>{" "}
+          크레딧 <span className="text-sub">/ 30분</span>
+          {room.type === "SEAT" && <span className="text-accent text-xs"> · Pro 무료</span>}
         </p>
       </div>
     </Link>

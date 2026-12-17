@@ -1,14 +1,14 @@
 /**
  * BASIC: 일반 회원. 이용하는 공간 · 장비 요금을 결제한다
- * PRO: 입주 회원. 1인 좌석은 무료, 그 밖의 공간 · 공용 장비는 결제한다 (운영 정책 2장)
+ * PRO: 입주 회원. 30일 99,000크레딧. 1인 좌석은 무료, 그 밖의 공간 · 공용 장비는 Basic과 같은 요금 (운영 정책 v2.1)
  */
 export type MemberGrade = "BASIC" | "PRO";
 
 export const MEMBER_GRADES: MemberGrade[] = ["BASIC", "PRO"];
 
 export const GRADE_LABEL: Record<MemberGrade, string> = {
-  BASIC: "일반 회원",
-  PRO: "입주 회원",
+  BASIC: "Basic",
+  PRO: "Pro",
 };
 
 export function isMemberGrade(value: unknown): value is MemberGrade {
@@ -16,7 +16,7 @@ export function isMemberGrade(value: unknown): value is MemberGrade {
 }
 
 /** 노쇼 · 이용 정지 기준은 운영 정책(lib/policy)을 따른다 */
-export { NO_SHOW_LIMIT, NO_SHOW_RESET_MONTHS, SUSPEND_DAYS } from "@/lib/policy";
+export { NO_SHOW_LIMIT, NO_SHOW_RESET_HOURS, SUSPEND_HOURS } from "@/lib/policy";
 
 export type CurrentUser = {
   id: string;
@@ -27,8 +27,18 @@ export type CurrentUser = {
   profileImageUrl: string | null;
   grade: MemberGrade;
   noShowCount: number;
-  /** 이용 정지 만료일(ISO). 정지 상태가 아니면 null */
+  /** 이용 정지가 끝나는 시각(ISO). 정지 상태가 아니면 null. 정지 중 노쇼가 또 나면 168시간씩 늘어난다 */
   suspendedUntil: string | null;
+  /**
+   * 보유 크레딧. 결제하면 빠지고, 24시간 이상 전에 취소하면 돌아온다.
+   * TODO(백엔드): GET /api/members/me 응답에 아직 없어 추가를 요청했다. 그 전까지는 없을 수 있다
+   */
+  creditBalance?: number;
+  /**
+   * Pro 가 끝나 Basic 으로 돌아가는 시각(ISO). Pro 를 신청하지 않았으면 null.
+   * TODO(백엔드): 회원 정보에 아직 없어 추가를 요청할 것
+   */
+  proUntil?: string | null;
 };
 
 /** 노쇼 누적으로 신규 예약이 제한된 상태인지 */

@@ -43,7 +43,9 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
   return (
     <dialog
       ref={ref}
-      onClose={() => {
+      onClose={(e) => {
+        // React 는 안쪽 dialog(겹쳐 띄운 모달)의 close 도 바깥으로 올려 보낸다. 내 것만 처리한다
+        if (e.target !== e.currentTarget) return;
         if (silentClose.current) {
           silentClose.current = false;
           return;
@@ -51,6 +53,7 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
         onClose();
       }}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
         // ESC도 부모의 onClose로 넘긴다. 닫을지는 부모가 정한다 (작성 중 확인 등)
         e.preventDefault();
         onClose();

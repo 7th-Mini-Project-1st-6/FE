@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/date";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -15,6 +16,8 @@ import {
   type ReservationTab,
 } from "../types";
 import { CancelReservationModal } from "./CancelReservationModal";
+import { EditReservationModal } from "./EditReservationModal";
+import { PayReservationModal } from "./PayReservationModal";
 import { ReservationCard } from "./ReservationCard";
 import { ReviewModal } from "./ReviewModal";
 
@@ -26,7 +29,8 @@ const EMPTY: Record<ReservationTab, string> = {
 
 /**
  * 예약 현황: 이용 예정 / 지난 예약 / 취소 탭 (?tab=), 더보기로 다음 페이지
- * 예약 변경은 없고, 바꾸려면 취소 후 다시 예약한다 (운영 정책 6장).
+ * 예약 변경은 시작 전 확정 예약만, 결제 금액이 그대로일 때만 된다 (백엔드 규칙과 같음).
+ * 결제 대기 예약은 [결제하기]로 크레딧 결제해 확정한다.
  */
 export function ReservationsView() {
   const router = useRouter();
@@ -36,6 +40,8 @@ export function ReservationsView() {
   const tab: ReservationTab = isReservationTab(tabParam) ? tabParam : "upcoming";
   const { data: user } = useCurrentUser();
   const [canceling, setCanceling] = useState<Reservation | null>(null);
+  const [editing, setEditing] = useState<Reservation | null>(null);
+  const [paying, setPaying] = useState<Reservation | null>(null);
   const [reviewing, setReviewing] = useState<Reservation | null>(null);
 
   const { data, status, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
@@ -50,8 +56,8 @@ export function ReservationsView() {
     <div>
       {user && isSuspended(user) && (
         <p className="bg-surface text-danger mb-5 rounded-xl px-4 py-3 text-sm">
-          {new Date(user.suspendedUntil!).toLocaleDateString("ko-KR")}까지 신규 예약이 제한돼요.
-          이미 확정된 예약은 그대로 이용할 수 있어요.
+          {formatDateTime(new Date(user.suspendedUntil!))}까지 신규 예약이 제한돼요. 이미 확정된
+          예약은 취소되지 않고 그대로 체크인할 수 있어요.
         </p>
       )}
 
@@ -120,13 +126,19 @@ export function ReservationsView() {
         {items.length > 0 && (
           <div className="space-y-3">
             {tab === "upcoming" && (
-              <p className="text-sub text-xs">예약 시간을 바꾸려면 취소한 뒤 다시 예약해 주세요.</p>
+              <p className="text-sub text-xs">
+                결제 대기 예약은 [결제하기]로 크레딧을 결제해야 확정돼요. 시작 24시간 이상 전이면
+                같은 공간 안에서 날짜 · 시간 · 인원 · 장비를 바꿀 수 있고, 요금이 달라지면 취소한 뒤
+                다시 예약해 주세요.
+              </p>
             )}
             {items.map((r) => (
               <ReservationCard
                 key={r.id}
                 reservation={r}
                 onCancel={setCanceling}
+                onEdit={setEditing}
+                onPay={setPaying}
                 onReview={setReviewing}
               />
             ))}
@@ -146,6 +158,16 @@ export function ReservationsView() {
 
       {canceling && (
         <CancelReservationModal reservation={canceling} onClose={() => setCanceling(null)} />
+      )}
+      {paying && (
+        <PayReservationModal key={paying.id} reservation={paying} onClose={() => setPaying(null)} />
+      )}
+      {editing && (
+        <EditReservationModal
+          key={editing.id}
+          reservation={editing}
+          onClose={() => setEditing(null)}
+        />
       )}
       {reviewing && (
         <ReviewModal
