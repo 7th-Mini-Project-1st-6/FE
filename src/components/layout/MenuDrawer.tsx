@@ -3,9 +3,10 @@
 import { formatDateTime } from "@/lib/date";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, Icon, IconButton, Skeleton, type IconName } from "@/components/ui";
+import { ChargeCreditModal } from "@/features/member/components/ChargeCreditModal";
 import { GradeBadge } from "@/features/member/components/GradeBadge";
 import { ME_QUERY_KEY, useCurrentUser } from "@/features/member/hooks/useCurrentUser";
 import { isSuspended } from "@/features/member/types";
@@ -27,6 +28,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: user, isPending } = useCurrentUser();
+  const [charging, setCharging] = useState(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -47,7 +49,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={(e) => e.target === e.currentTarget && onClose()}
       onClick={(e) => e.target === e.currentTarget && onClose()}
       aria-label="마이페이지 메뉴"
       className="bg-bg text-text m-0 h-dvh max-h-none w-80 max-w-[85vw] p-0"
@@ -72,12 +74,19 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
               </div>
             </div>
             {typeof user.creditBalance === "number" && (
-              <p className="bg-surface mt-3 flex justify-between rounded-xl px-4 py-2.5 text-sm">
+              <div className="bg-surface mt-3 flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-sm">
                 <span className="text-sub">보유 크레딧</span>
-                <span className="font-semibold tabular-nums">
+                <span className="ml-auto font-semibold tabular-nums">
                   {formatCredit(user.creditBalance)}
                 </span>
-              </p>
+                <button
+                  type="button"
+                  onClick={() => setCharging(true)}
+                  className="text-accent text-xs font-semibold underline underline-offset-2"
+                >
+                  충전
+                </button>
+              </div>
             )}
             {isSuspended(user) && (
               <p className="text-danger mt-3 text-sm font-semibold">
@@ -128,6 +137,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
           </div>
         )}
       </div>
+      {charging && <ChargeCreditModal onClose={() => setCharging(false)} />}
     </dialog>
   );
 }

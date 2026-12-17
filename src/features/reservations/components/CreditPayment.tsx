@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { ChargeCreditModal } from "@/features/member/components/ChargeCreditModal";
 import { useCurrentUser } from "@/features/member/hooks/useCurrentUser";
 import { formatCredit } from "@/lib/credit";
 
@@ -14,6 +16,7 @@ export function useCreditCheck(amount: number) {
 /** 결제 수단: 크레딧. 보유 크레딧과 결제 후 남는 크레딧, 모자라면 경고 */
 export function CreditPayment({ amount }: { amount: number }) {
   const { balance, known, enough } = useCreditCheck(amount);
+  const [charging, setCharging] = useState(false);
 
   return (
     <div>
@@ -35,9 +38,22 @@ export function CreditPayment({ amount }: { amount: number }) {
         <p className="text-sub mt-2 text-xs">1크레딧은 1원이에요.</p>
       </div>
       {known && !enough && (
-        <p role="alert" className="text-danger mt-2 text-sm">
-          크레딧이 부족해요. {formatCredit(amount - balance!)}이 더 필요해요.
+        <p
+          role="alert"
+          className="text-danger mt-2 flex items-center justify-between gap-3 text-sm"
+        >
+          <span>크레딧이 부족해요. {formatCredit(amount - balance!)}이 더 필요해요.</span>
+          <button
+            type="button"
+            onClick={() => setCharging(true)}
+            className="text-accent shrink-0 font-semibold underline underline-offset-2"
+          >
+            충전하러 가기
+          </button>
         </p>
+      )}
+      {charging && (
+        <ChargeCreditModal initialAmount={amount - balance!} onClose={() => setCharging(false)} />
       )}
     </div>
   );
