@@ -1,12 +1,15 @@
 import type { EquipmentId } from "@/features/rooms/constants";
 
 /**
+ * PENDING_PAYMENT: 결제 대기. 유료 예약은 만들면 이 상태이고, 크레딧으로 결제해야 확정된다.
+ *   아직 시간을 잡지 않아 다른 사람도 같은 시간을 예약할 수 있다 (백엔드와 같음)
  * CONFIRMED: 결제가 끝난 확정 예약
  * COMPLETED: 이용 완료
  * NO_SHOW: 시작 후 15분 안에 체크인하지 않아 노쇼 처리됨 (취소 · 환불 불가)
  * CANCELED: 취소됨
  */
-export type ReservationStatus = "CONFIRMED" | "COMPLETED" | "NO_SHOW" | "CANCELED";
+export type ReservationStatus =
+  "PENDING_PAYMENT" | "CONFIRMED" | "COMPLETED" | "NO_SHOW" | "CANCELED";
 
 export type Reservation = {
   id: string;
@@ -22,10 +25,12 @@ export type Reservation = {
   people: number;
   /** 함께 빌린 공용 장비. 없으면 빈 배열 */
   equipments: Array<{ id: EquipmentId; name: string; quantity: number }>;
-  /** 실제 결제 금액 (원) */
+  /** 결제 금액 (1크레딧 = 1원) */
   totalPrice: number;
   status: ReservationStatus;
-  /** 취소된 예약만: 취소 시각(ISO)과 환불 금액 */
+  /** 크레딧으로 결제한 시각(ISO). 결제 전이면 null */
+  paidAt: string | null;
+  /** 취소된 예약만: 취소 시각(ISO)과 돌려받은 크레딧 */
   canceledAt: string | null;
   refundAmount: number | null;
   /** 이용 완료 예약에 후기를 썼는지. 예약 하나에 후기 하나 */
@@ -86,4 +91,20 @@ export type ReservationListResponse = {
   items: Reservation[];
   nextCursor: string | null;
   total: number;
+};
+
+/**
+ * 결제 내역 (GET /api/reservations/{id}/payments, 백엔드 PaymentResponse 와 같은 모양).
+ * 크레딧으로 결제하면 PAID, 24시간 이상 전에 취소해 돌려받으면 REFUNDED
+ */
+export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "REFUND_PENDING" | "REFUNDED";
+
+export type Payment = {
+  id: string;
+  reservationId: string;
+  amount: number;
+  status: PaymentStatus;
+  paidAt: string | null;
+  refundedAmount: number | null;
+  refundedAt: string | null;
 };

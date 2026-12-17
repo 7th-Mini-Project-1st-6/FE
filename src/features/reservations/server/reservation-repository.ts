@@ -1,4 +1,5 @@
 import "server-only";
+import { deductCredit, restoreCredit } from "@/features/member/server/credit-store";
 import { getMe } from "@/features/member/server/member-repository";
 import { isSuspended } from "@/features/member/types";
 import { SLOT_MINUTES, TIME_OPTIONS } from "@/features/rooms/constants";
@@ -6,8 +7,10 @@ import { bookableDateRange, MAX_BOOKING_SLOTS } from "@/features/rooms/lib/filte
 import { getRoomAvailability, getRoomDetail } from "@/features/rooms/server/room-repository";
 import { addWrittenReview } from "@/features/rooms/server/written-reviews";
 import { isValidDateString } from "@/lib/date";
-import { getCancelInfo, reservationTimes } from "../policy";
+import { formatCredit } from "@/lib/credit";
+import { getCancelInfo, isOpen, reservationTimes } from "../policy";
 import type {
+  Payment,
   Reservation,
   ReservationInput,
   ReservationListResponse,
@@ -19,7 +22,8 @@ import { all, nextReservationId } from "./reservation-store";
 
 /**
  * 로그인한 회원의 예약 (서버 전용).
- * TODO(백엔드): 지금은 서버 메모리에 목업 예약을 두고 취소까지 처리한다. 서버를 다시 켜면 처음 상태로 돌아간다.
+ * TODO(백엔드): 지금은 서버 메모리에 목업 예약을 두고 결제 · 취소까지 처리한다. 서버를 다시 켜면 처음 상태로 돌아간다.
+ * 결제는 백엔드 feat/reservation-payment 와 같다: 유료 예약은 결제 대기로 만들어지고, 크레딧으로 결제하면 확정된다.
  * 실제 API가 생기면 세션 회원의 예약만 DB에서 읽도록 이 파일 안만 바꾸면 된다 (다른 회원 예약은 조회 불가).
  */
 
@@ -34,12 +38,16 @@ export async function listMyReservations(
   size: number | null = null,
 ): Promise<ReservationListResponse> {
   const list = all();
+  const now = new Date();
+  // 결제 대기 예약은 끝나는 시각 전까지 이용 예정에, 그 뒤에는 지난 예약에 둔다
+  const pendingDone = (r: Reservation) =>
+    r.status === "PENDING_PAYMENT" && reservationTimes(r).endAt <= now;
   const filtered =
     tab === "upcoming"
-      ? list.filter((r) => r.status === "CONFIRMED").sort(byStartAsc)
+      ? list.filter((r) => isOpen(r) && !pendingDone(r)).sort(byStartAsc)
       : tab === "past"
         ? list
-            .filter((r) => r.status === "COMPLETED" || r.status === "NO_SHOW")
+            .filter((r) => r.status === "COMPLETED" || r.status === "NO_SHOW" || pendingDone(r))
             .sort((a, b) => byStartAsc(b, a))
         : list.filter((r) => r.status === "CANCELED").sort((a, b) => byStartAsc(b, a));
   const offset = Math.max(0, Number(cursor) || 0);
@@ -53,16 +61,40 @@ export async function listMyReservations(
 
 export type CancelResult = { ok: true; reservation: Reservation } | { ok: false; message: string };
 
-/** 취소 · 환불 규정에 따라 취소한다 */
+/** 취소 · 환불 규정에 따라 취소한다. 24시간 이상 전이면 결제한 크레딧을 자동으로 돌려준다 */
 export async function cancelMyReservation(id: string): Promise<CancelResult | null> {
   const r = all().find((x) => x.id === id);
   if (!r) return null;
   const info = getCancelInfo(r);
   if (!info.cancellable) return { ok: false, message: info.reason };
+  const me = await getMe();
+  if (me && info.refund > 0) restoreCredit(me.id, info.refund);
   r.status = "CANCELED";
   r.canceledAt = new Date().toISOString();
   r.refundAmount = info.refund;
   return { ok: true, reservation: r };
+}
+
+/**
+ * 결제 내역 (백엔드 GET /api/reservations/{id}/payments).
+ * 목업은 예약에 결제 시각만 두고 여기서 내역 모양으로 만든다
+ */
+export async function listPayments(id: string): Promise<Payment[] | null> {
+  const r = all().find((x) => x.id === id);
+  if (!r) return null;
+  if (!r.paidAt) return [];
+  const refunded = r.status === "CANCELED" && !!r.refundAmount;
+  return [
+    {
+      id: `${r.id}-P1`,
+      reservationId: r.id,
+      amount: r.totalPrice,
+      status: refunded ? "REFUNDED" : "PAID",
+      paidAt: r.paidAt,
+      refundedAmount: refunded ? r.refundAmount : null,
+      refundedAt: refunded ? r.canceledAt : null,
+    },
+  ];
 }
 
 export type ReviewResult = { ok: true; reservation: Reservation } | { ok: false; message: string };
@@ -183,7 +215,11 @@ async function checkBooking(
   };
 }
 
-/** 예약 등록 (운영 정책 v1.2). 결제는 아직 목업이라 등록하면 바로 확정(CONFIRMED)된다 */
+/**
+ * 예약 등록 (운영 정책 v1.2).
+ * 유료 예약은 결제 대기(PENDING_PAYMENT)로 만들어지고 payReservation 으로 결제해야 확정된다.
+ * 0원 예약은 바로 확정된다 (백엔드와 같음)
+ */
 export async function createReservation(
   input: ReservationInput,
   now = new Date(),
@@ -205,7 +241,8 @@ export async function createReservation(
     people: input.people,
     equipments: rentals,
     totalPrice,
-    status: "CONFIRMED",
+    status: totalPrice > 0 ? "PENDING_PAYMENT" : "CONFIRMED",
+    paidAt: null,
     canceledAt: null,
     refundAmount: null,
     reviewed: false,
@@ -215,9 +252,48 @@ export async function createReservation(
 }
 
 /**
+ * 크레딧 결제 (백엔드 POST /api/reservations/{id}/payment).
+ * 결제 대기 예약만, 시작 전에, 예약 규칙을 다시 확인한 뒤 크레딧을 빼고 확정한다.
+ * 크레딧이 모자라면 409 이고 예약은 결제 대기로 남는다
+ */
+export async function payReservation(id: string, now = new Date()): Promise<CreateResult> {
+  const r = all().find((x) => x.id === id);
+  if (!r) return fail(404, "예약을 찾을 수 없어요.");
+  if (r.status === "CONFIRMED") return fail(409, "이미 결제한 예약이에요.");
+  if (r.status !== "PENDING_PAYMENT") return fail(409, "결제할 수 없는 예약이에요.");
+
+  const checked = await checkBooking(
+    {
+      roomId: r.room.id,
+      date: r.date,
+      start: r.start,
+      end: r.end,
+      people: r.people,
+      equipments: r.equipments.map((e) => ({ equipmentId: e.id, quantity: e.quantity })),
+    },
+    now,
+    id,
+  );
+  if (!checked.ok) return checked;
+
+  const me = await getMe();
+  if (!me) return fail(403, "로그인이 필요해요.");
+  if (!deductCredit(me.id, r.totalPrice)) {
+    return fail(
+      409,
+      `보유 크레딧이 부족해요. (필요 ${formatCredit(r.totalPrice)}, 보유 ${formatCredit(me.creditBalance ?? 0)})`,
+    );
+  }
+  r.status = "CONFIRMED";
+  r.paidAt = now.toISOString();
+  return { ok: true, reservation: r };
+}
+
+/**
  * 예약 변경 (백엔드 PATCH /api/reservations/{id} 와 같은 규칙).
- * - 시작 전 확정 예약만, 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꾼다
- * - 결제 금액이 달라지면 바꿀 수 없다 (409). 다르면 취소 후 다시 예약
+ * - 시작 전 결제 대기 · 확정 예약만, 같은 회의실 안에서 날짜 · 시간 · 인원 · 장비를 바꾼다
+ * - 확정 예약은 결제 금액이 달라지면 바꿀 수 없다 (409). 다르면 취소 후 다시 예약
+ * - 결제 대기 예약은 금액이 달라져도 된다 (결제할 금액이 바뀐다)
  */
 export async function updateReservation(
   id: string,
@@ -226,7 +302,7 @@ export async function updateReservation(
 ): Promise<CreateResult> {
   const r = all().find((x) => x.id === id);
   if (!r) return fail(404, "예약을 찾을 수 없어요.");
-  if (r.status !== "CONFIRMED") return fail(409, "확정된 예약만 바꿀 수 있어요.");
+  if (!isOpen(r)) return fail(409, "결제 대기 · 확정 예약만 바꿀 수 있어요.");
   if (reservationTimes(r).startAt <= now) {
     return fail(409, "예약 시작 시각이 지나 바꿀 수 없어요.");
   }
@@ -234,7 +310,7 @@ export async function updateReservation(
   const checked = await checkBooking({ ...input, roomId: r.room.id }, now, id);
   if (!checked.ok) return checked;
   const { rentals, totalPrice } = checked.value;
-  if (totalPrice !== r.totalPrice) {
+  if (r.status === "CONFIRMED" && totalPrice !== r.totalPrice) {
     return fail(409, "요금이 달라지는 변경은 할 수 없어요. 취소한 뒤 다시 예약해 주세요.");
   }
 
@@ -243,5 +319,6 @@ export async function updateReservation(
   r.end = input.end;
   r.people = input.people;
   r.equipments = rentals;
+  r.totalPrice = totalPrice;
   return { ok: true, reservation: r };
 }

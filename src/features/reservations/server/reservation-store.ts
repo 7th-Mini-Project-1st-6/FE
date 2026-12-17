@@ -14,7 +14,7 @@ import type { Reservation, ReservationStatus } from "../types";
 
 const store = globalThis as unknown as { __meetroomReservations?: Reservation[] };
 
-/** 오늘 기준 상대 날짜로 목업 예약을 만든다: 이용 예정 · 이용 완료 · 노쇼 · 취소 */
+/** 오늘 기준 상대 날짜로 목업 예약을 만든다: 이용 예정 · 결제 대기 · 이용 완료 · 노쇼 · 취소 */
 function seed(): Reservation[] {
   const today = toDateString(new Date());
   const plan: Array<{ day: number; start: number; hours: number; status: ReservationStatus }> = [
@@ -25,6 +25,8 @@ function seed(): Reservation[] {
     { day: 6, start: 13, hours: 2, status: "CONFIRMED" },
     { day: 9, start: 16, hours: 0.5, status: "CONFIRMED" },
     { day: 12, start: 11, hours: 5, status: "CONFIRMED" },
+    // 만들어 두고 아직 결제하지 않은 예약
+    { day: 5, start: 15, hours: 1, status: "PENDING_PAYMENT" },
     ...Array.from({ length: 14 }, (_, i) => ({
       day: -(i * 2 + 1),
       start: 9 + (i % 8),
@@ -61,6 +63,10 @@ function seed(): Reservation[] {
       equipments: rented.map((e) => ({ id: e.id, name: e.label, quantity: 1 })),
       totalPrice,
       status: p.status,
+      paidAt:
+        p.status === "PENDING_PAYMENT"
+          ? null
+          : new Date(`${addDays(date, -5)}T12:00:00`).toISOString(),
       canceledAt: canceled ? new Date(`${addDays(date, -3)}T12:00:00`).toISOString() : null,
       refundAmount: canceled ? (i % 2 ? totalPrice : 0) : null,
       // 오래된 이용 완료 예약 몇 개는 이미 후기를 쓴 상태로 둔다

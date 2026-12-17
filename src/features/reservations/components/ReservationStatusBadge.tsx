@@ -2,6 +2,7 @@ import { cn } from "@/lib/cn";
 import type { ReservationStatus } from "../types";
 
 const STATUS: Record<ReservationStatus | "IN_USE", { label: string; className: string }> = {
+  PENDING_PAYMENT: { label: "결제 대기", className: "border-accent text-accent border" },
   CONFIRMED: { label: "예약 확정", className: "bg-accent-soft text-accent" },
   IN_USE: { label: "이용 중", className: "bg-accent text-on-accent" },
   COMPLETED: { label: "이용 완료", className: "bg-surface text-sub" },

@@ -37,7 +37,7 @@ export const BOOKING_RULES = [
 ];
 
 export const REFUND_RULES = [
-  `예약 시작 ${FULL_REFUND_HOURS}시간 이상 전에 취소하면 결제 금액의 100%를 환불해 드려요.`,
-  `예약 시작까지 ${FULL_REFUND_HOURS}시간이 남지 않았거나 예약 당일에 취소하면 환불되지 않아요.`,
+  `예약 시작 ${FULL_REFUND_HOURS}시간 이상 전에 취소하면 결제한 크레딧을 100% 돌려드려요.`,
+  `예약 시작까지 ${FULL_REFUND_HOURS}시간이 남지 않았거나 예약 당일에 취소하면 크레딧을 돌려받을 수 없어요.`,
   "예약 시작 시각이 지난 뒤에는 취소할 수 없어요.",
 ];
