@@ -28,7 +28,7 @@ export type ChatStreamEvent =
 
 /** POST /api/v1/ai/actions/{token}/confirm 응답 */
 export type ConfirmResult =
-  | { success: true; message: string; reservationId: string }
+  | { success: true; message: string; reservationId?: string | number | null }
   | { success: false; errorCode: string; message: string };
 
 export const CHAT_MESSAGE_MAX = 1000;

@@ -257,7 +257,7 @@ function ActionCard({
   chat: ReturnType<typeof useAssistantChat>;
 }) {
   const action = message.action!;
-  const label = ACTION_LABEL[action.actionType];
+  const label = ACTION_LABEL[action.actionType] ?? { title: "작업 확인", confirm: "확정" };
   const waiting = action.state === "waiting" || action.state === "confirming";
 
   return (
