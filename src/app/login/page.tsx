@@ -98,7 +98,7 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      const endpoint = viewMode === "login" ? "/api/auth/login" : "/api/auth/register";
+      const endpoint = viewMode === "login" ? "/api/auth/login" : "/api/auth/signup";
       const payload =
         viewMode === "login"
           ? { username, password }
@@ -114,6 +114,10 @@ export default function LoginPage() {
       if (!res.ok) {
         setError(data.message || "처리에 실패했습니다.");
         return;
+      }
+
+      if (data.accessToken && typeof window !== "undefined") {
+        window.localStorage.setItem("accessToken", data.accessToken);
       }
 
       await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });

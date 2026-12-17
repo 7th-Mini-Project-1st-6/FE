@@ -34,7 +34,10 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   }, [open]);
 
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("accessToken");
+    } 
+
     queryClient.setQueryData(ME_QUERY_KEY, null);
     await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
     onClose();
