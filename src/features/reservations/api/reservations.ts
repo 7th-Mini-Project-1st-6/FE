@@ -7,6 +7,8 @@ import type {
   ReservationUpdateInput,
 } from "../types";
 
+import { withAuthHeaders } from "@/features/member/api/me";
+
 async function readError(res: Response) {
   const body = await res.json().catch(() => null);
   return new Error(body?.message ?? `요청에 실패했어요 (${res.status})`);
@@ -15,17 +17,31 @@ async function readError(res: Response) {
 type BackendReservation = {
   id: number | string;
   memberId?: number | string;
-  roomId: number | string;
+  roomId?: number | string;
   roomName?: string;
-  roomType?: "SEAT" | "MEETING_ROOM";
+  roomType?: "SEAT" | "MEETING_ROOM" | "ROOM" | string;
+  floor?: number;
   title?: string;
   attendeeCount?: number;
-  startAt: string;
-  endAt: string;
+  startAt?: string;
+  endAt?: string;
+  date?: string;
+  start?: string;
+  end?: string;
   status: string;
   planAtBooking?: "BASIC" | "PRO";
   totalAmount?: number;
+  totalPrice?: number;
+  paidAt?: string | null;
   cancelledAt?: string | null;
+  equipments?: Reservation["equipments"];
+  room?: {
+    id?: number | string;
+    name?: string;
+    floor?: number;
+    address?: string;
+    branchName?: string;
+  };
 };
 
 function mapStatusToTab(status: string): ReservationTab {
@@ -34,39 +50,80 @@ function mapStatusToTab(status: string): ReservationTab {
   return "upcoming";
 }
 
+type RawEquipmentItem = {
+  id?: number | string;
+  equipmentId?: number | string;
+  name?: string;
+  equipmentName?: string;
+  quantity?: number;
+  count?: number;
+};
+
+function normalizeEquipments(rawEquipments: unknown): Reservation["equipments"] {
+  if (!Array.isArray(rawEquipments)) return [];
+  return rawEquipments
+    .map((item) => {
+      const e = (item ?? {}) as RawEquipmentItem;
+      const id = String(e.id ?? e.equipmentId ?? "");
+      const quantity = Number(e.quantity ?? e.count ?? 0);
+      const name = e.name ?? e.equipmentName ?? (id ? `장비 #${id}` : "대여 장비");
+      return {
+        id: id as Reservation["equipments"][number]["id"],
+        name,
+        quantity,
+      };
+    })
+    .filter((e) => e.quantity > 0);
+}
+
 function normalizeReservation(item: BackendReservation): Reservation {
-  const startDate = new Date(item.startAt);
-  const endDate = new Date(item.endAt);
+  const startDate = item.startAt ? new Date(item.startAt) : null;
+  const endDate = item.endAt ? new Date(item.endAt) : null;
   const pad = (n: number) => String(n).padStart(2, "0");
 
-  const dateStr = Number.isNaN(startDate.getTime())
-    ? ""
-    : `${startDate.getFullYear()}-${pad(startDate.getMonth() + 1)}-${pad(startDate.getDate())}`;
-  const startStr = Number.isNaN(startDate.getTime())
-    ? ""
-    : `${pad(startDate.getHours())}:${pad(startDate.getMinutes())}`;
-  const endStr = Number.isNaN(endDate.getTime())
-    ? ""
-    : `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`;
+  const dateStr =
+    item.date ??
+    (startDate && !Number.isNaN(startDate.getTime())
+      ? `${startDate.getFullYear()}-${pad(startDate.getMonth() + 1)}-${pad(startDate.getDate())}`
+      : "");
+  const startStr =
+    item.start ??
+    (startDate && !Number.isNaN(startDate.getTime())
+      ? `${pad(startDate.getHours())}:${pad(startDate.getMinutes())}`
+      : "");
+  const endStr =
+    item.end ??
+    (endDate && !Number.isNaN(endDate.getTime())
+      ? `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`
+      : "");
+
+  const roomId = String(item.room?.id ?? item.roomId ?? "");
+  const roomName =
+    item.room?.name ?? item.roomName ?? item.title ?? (roomId ? `회의실 #${roomId}` : "예약 공간");
+  const roomFloor = item.room?.floor ?? item.floor ?? 1;
+  const amount = item.totalPrice ?? item.totalAmount ?? 0;
 
   return {
     id: String(item.id),
     room: {
-      id: String(item.roomId),
-      name: item.roomName ?? item.title ?? `회의실 #${item.roomId}`,
-      branchName: item.roomType === "SEAT" ? "공용 좌석" : "회의실",
-      floor: 1,
-      address: "",
+      id: roomId,
+      name: roomName,
+      branchName: item.room?.branchName ?? (item.roomType === "SEAT" ? "공용 좌석" : "회의실"),
+      floor: roomFloor,
+      address: item.room?.address ?? "",
     },
     date: dateStr,
     start: startStr,
     end: endStr,
     people: item.attendeeCount ?? 1,
-    equipments: [],
-    totalAmount: item.totalAmount ?? 0,
+    equipments: normalizeEquipments((item as { equipments?: unknown }).equipments),
+    totalPrice: amount,
+    totalAmount: item.totalAmount ?? (item as { totalPrice?: number }).totalPrice ?? 0,
+    paidAt: item.paidAt ?? null,
     status: item.status === "CANCELLED" ? "CANCELED" : item.status,
     canceledAt: item.cancelledAt ?? null,
     refundAmount: null,
+    reviewed: false,
   } as unknown as Reservation;
 }
 
@@ -74,7 +131,7 @@ export async function fetchMyReservations(
   tab: ReservationTab,
   cursor: string | null,
 ): Promise<ReservationListResponse> {
-  const res = await fetch("/api/reservations", { cache: "no-store" });
+  const res = await fetch("/api/reservations", { cache: "no-store", headers: withAuthHeaders() });
   if (!res.ok) throw await readError(res);
 
   const data = await res.json();
@@ -96,23 +153,56 @@ export async function fetchMyReservations(
 }
 
 /**
+ * "YYYY-MM-DD", "HH:mm" → 백엔드 LocalDateTime "YYYY-MM-DDTHH:mm:00" (한국 시각 그대로).
+ * toISOString()은 UTC로 바꿔 9시간 앞당겨지므로 쓰지 않는다 (예: 14:00 → 05:00Z → 운영시간 오류).
+ */
+function toIsoDateTime(date: string, time: string): string {
+  return `${date}T${time}:00`;
+}
+
+/**
  * 예약 등록 (백엔드 POST /api/reservations).
  * 화면 입력(날짜 · 시작 · 끝 · 인원)을 백엔드 모양(startAt · endAt · attendeeCount)으로 바꿔 보낸다.
  * TODO: 장비는 백엔드 장비 id(숫자)를 알아야 보낼 수 있어 아직 보내지 않는다
  */
-export async function createReservation(input: ReservationInput): Promise<Reservation> {
+export async function createReservation(input: {
+  roomId: number | string;
+  title?: string;
+  date?: string;
+  start?: string;
+  end?: string;
+  people?: number;
+  attendeeCount?: number;
+  startAt?: string;
+  endAt?: string;
+  equipments?: Array<{ equipmentId: string | number; quantity: number }>;
+}): Promise<Reservation> {
+  const startAt =
+    input.startAt ??
+    (input.date && input.start ? toIsoDateTime(input.date, input.start) : undefined);
+  const endAt =
+    input.endAt ?? (input.date && input.end ? toIsoDateTime(input.date, input.end) : undefined);
+  const attendeeCount = input.attendeeCount ?? input.people ?? 1;
+  const equipments = (input.equipments ?? [])
+    .filter((e) => e.quantity > 0)
+    .map((e) => ({
+      equipmentId: Number.isNaN(Number(e.equipmentId)) ? e.equipmentId : Number(e.equipmentId),
+      quantity: e.quantity,
+    }));
+
   const res = await fetch("/api/reservations", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: withAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       roomId: Number(input.roomId),
-      title: "회의실 예약",
-      attendeeCount: input.people,
-      startAt: `${input.date}T${input.start}:00`,
-      endAt: `${input.date}T${input.end}:00`,
+      title: input.title ?? "회의실 예약",
+      attendeeCount,
+      startAt,
+      endAt,
+      equipments,
     }),
   });
-  if (!res.ok) throw await readError(res);
+  if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
   return normalizeReservation(await res.json());
 }
 
@@ -120,6 +210,7 @@ export async function createReservation(input: ReservationInput): Promise<Reserv
 export async function cancelReservation(id: string): Promise<void> {
   const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`, {
     method: "DELETE",
+    headers: withAuthHeaders(),
   });
   if (!res.ok) throw await readError(res);
 }
@@ -146,9 +237,11 @@ export async function createReservation(input: ReservationInput): Promise<Reserv
 }*/
 
 export async function fetchReservation(id: string): Promise<Reservation> {
-  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`);
+  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`, {
+    headers: withAuthHeaders(),
+  });
   if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
-  return res.json();
+  return normalizeReservation(await res.json());
 }
 
 /** 예약 변경 (같은 회의실, 결제 금액이 같을 때만). 실패하면 서버 메시지를 담은 에러 */
@@ -158,7 +251,7 @@ export async function updateReservation(
 ): Promise<Reservation> {
   const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: withAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
@@ -170,13 +263,16 @@ export async function updateReservation(
 export async function payReservation(id: string): Promise<Payment> {
   const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/payment`, {
     method: "POST",
+    headers: withAuthHeaders(),
   });
   if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
   return res.json();
 }
 
 export async function fetchPayments(id: string): Promise<Payment[]> {
-  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/payments`);
+  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/payments`, {
+    headers: withAuthHeaders(),
+  });
   if (!res.ok) throw await readError(res);
   return res.json();
 }
