@@ -58,7 +58,7 @@ export function ReservationCard({ reservation: r, onCancel, onEdit, onPay }: Pro
           </>
         )}
         <dt className="text-sub">{r.paidAt ? "결제 금액" : "결제할 금액"}</dt>
-        <dd className="font-semibold tabular-nums">{formatCredit(r.totalPrice)}</dd>
+        <dd className="font-semibold tabular-nums">{formatCredit(r.totalAmount)}</dd>
         {r.status === "CANCELED" && r.paidAt && (
           <>
             <dt className="text-sub">환불</dt>

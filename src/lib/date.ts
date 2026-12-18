@@ -46,6 +46,12 @@ export function formatDuration(hours: number) {
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 
 /** Date → "12월 22일 (화) 10:00" */
+/** 백엔드 LocalDateTime 모양 "YYYY-MM-DDTHH:mm:ss" (KST, 시간대 표시 없음) */
+export function toLocalDateTime(d: Date) {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${toDateString(d)}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
 export function formatDateTime(d: Date) {
   const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAY_LABELS[d.getDay()]}) ${time}`;

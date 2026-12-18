@@ -53,7 +53,7 @@ export function getCancelInfo(r: Reservation, now = new Date()): CancelInfo {
   return {
     cancellable: true,
     fullRefund,
-    refund: fullRefund ? r.totalPrice : 0,
+    refund: fullRefund ? r.totalAmount : 0,
     paid: true,
     deadline,
   };

@@ -73,8 +73,7 @@ export async function cancelMyReservation(id: string): Promise<CancelResult | nu
   const info = getCancelInfo(r);
   if (!info.cancellable) return { ok: false, message: info.reason };
   const me = await getMe();
-  if (me && info.refund > 0)
-    restoreCredit(me.id, info.refund, `${r.room.name} 예약 취소 (${r.id})`);
+  if (me && info.refund > 0) restoreCredit(me.id, info.refund, r.id);
   r.status = "CANCELED";
   r.canceledAt = new Date().toISOString();
   r.refundAmount = info.refund;
@@ -99,7 +98,7 @@ function toPayment(r: Reservation): Payment | null {
   return {
     id: `${r.id}-P1`,
     reservationId: r.id,
-    amount: r.totalPrice,
+    amount: r.totalAmount,
     status: refunded ? "REFUNDED" : "PAID",
     paidAt: r.paidAt,
     refundedAmount: refunded ? (r.refundAmount ?? 0) : 0,
@@ -246,7 +245,7 @@ export async function createReservation(
     end: input.end,
     people: input.people,
     equipments: rentals,
-    totalPrice,
+    totalAmount: totalPrice,
     proFree,
     status: totalPrice > 0 ? "PENDING_PAYMENT" : "CONFIRMED",
     paidAt: null,
@@ -288,10 +287,10 @@ export async function payReservation(id: string, now = new Date()): Promise<PayR
 
   const me = await getMe();
   if (!me) return fail(403, "로그인이 필요해요.");
-  if (!deductCredit(me.id, r.totalPrice, "PAYMENT", `${r.room.name} 예약 결제 (${r.id})`)) {
+  if (!deductCredit(me.id, r.totalAmount, "RESERVATION_PAYMENT", r.id)) {
     return fail(
       409,
-      `보유 크레딧이 부족해요. (필요 ${formatCredit(r.totalPrice)}, 보유 ${formatCredit(me.creditBalance ?? 0)})`,
+      `보유 크레딧이 부족해요. (필요 ${formatCredit(r.totalAmount)}, 보유 ${formatCredit(me.creditBalance ?? 0)})`,
     );
   }
   r.status = "CONFIRMED";
@@ -331,7 +330,7 @@ export async function updateReservation(
   const checked = await checkBooking({ ...input, roomId: r.room.id }, now, id);
   if (!checked.ok) return checked;
   const { rentals, totalPrice } = checked.value;
-  if (r.status === "CONFIRMED" && totalPrice !== r.totalPrice) {
+  if (r.status === "CONFIRMED" && totalPrice !== r.totalAmount) {
     return fail(409, "요금이 달라지는 변경은 할 수 없어요. 취소한 뒤 다시 예약해 주세요.");
   }
 
@@ -344,6 +343,6 @@ export async function updateReservation(
   r.end = input.end;
   r.people = input.people;
   r.equipments = rentals;
-  r.totalPrice = totalPrice;
+  r.totalAmount = totalPrice;
   return { ok: true, reservation: r };
 }

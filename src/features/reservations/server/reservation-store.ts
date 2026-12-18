@@ -62,7 +62,7 @@ function seed(): Reservation[] {
       end: toTime(p.start + p.hours),
       people: Math.min(room.capacity, 2 + (h % 4)),
       equipments: rented.map((e) => ({ id: e.id, name: e.label, quantity: 1 })),
-      totalPrice,
+      totalAmount: totalPrice,
       status: p.status,
       paidAt:
         p.status === "PENDING_PAYMENT"

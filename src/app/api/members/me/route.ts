@@ -1,5 +1,5 @@
 import { getMe, updateMe } from "@/features/member/server/member-repository";
-import { isMemberGrade, validateNickname, type UpdateMeInput } from "@/features/member/types";
+import { validateNickname, type UpdateMeInput } from "@/features/member/types";
 
 const MAX_IMAGE_LENGTH = 3_000_000; // data URL 기준 약 2MB
 
@@ -11,8 +11,8 @@ export async function GET() {
 }
 
 /**
- * PATCH /api/members/me — 닉네임 · 프로필 이미지 · 회원 등급 수정
- * 등급은 지금 별도 정책 없이 바로 바뀐다 (정책은 추후 추가)
+ * PATCH /api/members/me — 닉네임 · 프로필 이미지 수정
+ * 등급은 PATCH /api/members/me/grade 로 바꾼다 (Pro 이용권 구매)
  */
 export async function PATCH(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -34,13 +34,6 @@ export async function PATCH(request: Request) {
       (typeof url === "string" && url.startsWith("data:image/") && url.length <= MAX_IMAGE_LENGTH);
     if (!ok) return Response.json({ message: "이미지는 2MB 이하로 올려 주세요." }, { status: 400 });
     input.profileImageUrl = url as string | null;
-  }
-
-  if (body.grade !== undefined) {
-    if (!isMemberGrade(body.grade)) {
-      return Response.json({ message: "알 수 없는 회원 등급이에요." }, { status: 400 });
-    }
-    input.grade = body.grade;
   }
 
   const updated = await updateMe(input);

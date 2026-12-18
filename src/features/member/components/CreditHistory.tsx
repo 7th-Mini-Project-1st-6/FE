@@ -2,15 +2,13 @@
 
 import { Button, Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { CREDIT_TYPE_LABEL, formatCredit } from "@/lib/credit";
+import { CREDIT_TYPE_LABEL, formatCredit, isCreditIn } from "@/lib/credit";
 import { formatDateTime } from "@/lib/date";
-import { useCreditHistory } from "../hooks/useCredits";
-
-const SHOWN = 10;
+import { useCreditTransactions } from "../hooks/useCredits";
 
 /** 최근 크레딧 내역 (충전 · 결제 · 환불 · Pro 신청) */
 export function CreditHistory() {
-  const { data, status, error, refetch } = useCreditHistory();
+  const { data, status, error, refetch } = useCreditTransactions(10);
 
   if (status === "pending") return <Skeleton className="h-24 rounded-xl" />;
   if (status === "error") {
@@ -23,25 +21,27 @@ export function CreditHistory() {
       </div>
     );
   }
-  if (!data.length) return <p className="text-sub text-sm">아직 크레딧 내역이 없어요.</p>;
+  if (!data.content.length) return <p className="text-sub text-sm">아직 크레딧 내역이 없어요.</p>;
 
   return (
     <ul className="divide-border divide-y text-sm">
-      {data.slice(0, SHOWN).map((t) => (
+      {data.content.map((t) => (
         <li key={t.id} className="flex items-center justify-between gap-3 py-3">
           <div className="min-w-0">
             <p className="truncate">
-              <span className="text-sub mr-1.5 text-xs">{CREDIT_TYPE_LABEL[t.type]}</span>
-              {t.description}
+              {CREDIT_TYPE_LABEL[t.transactionType]}
+              {t.reservationId && (
+                <span className="text-sub ml-1.5 text-xs">{t.reservationId}</span>
+              )}
             </p>
             <p className="text-sub mt-0.5 text-xs">{formatDateTime(new Date(t.createdAt))}</p>
           </div>
           <div className="shrink-0 text-right tabular-nums">
-            <p className={cn("font-semibold", t.amount > 0 ? "text-accent" : "")}>
-              {t.amount > 0 ? "+" : "−"}
-              {formatCredit(Math.abs(t.amount))}
+            <p className={cn("font-semibold", isCreditIn(t.transactionType) && "text-accent")}>
+              {isCreditIn(t.transactionType) ? "+" : "−"}
+              {formatCredit(t.amount)}
             </p>
-            <p className="text-sub text-xs">잔액 {t.balance.toLocaleString()}</p>
+            <p className="text-sub text-xs">잔액 {t.balanceAfter.toLocaleString()}</p>
           </div>
         </li>
       ))}

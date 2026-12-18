@@ -3,9 +3,15 @@
 import { useState } from "react";
 import { Button, Modal } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { CHARGE_PRESETS, CREDIT_MAX_BALANCE, formatCredit, validateCharge } from "@/lib/credit";
+import {
+  CHARGE_PRESETS,
+  CREDIT_MAX_BALANCE,
+  chargeableAmount,
+  formatCredit,
+  validateCharge,
+} from "@/lib/credit";
 import { useCurrentUser } from "../hooks/useCurrentUser";
-import { useChargeCredit } from "../hooks/useCredits";
+import { useChargeCredit, useCreditBalance } from "../hooks/useCredits";
 
 type Props = {
   onClose: () => void;
@@ -19,8 +25,10 @@ type Props = {
  */
 export function ChargeCreditModal({ onClose, initialAmount }: Props) {
   const { data: user } = useCurrentUser();
-  const balance = user?.creditBalance ?? 0;
-  const room = Math.max(0, CREDIT_MAX_BALANCE - balance);
+  // 잔액 · 충전 가능 금액은 GET /api/credits/balance 를 먼저 쓰고, 오기 전에는 내 정보 값으로 계산한다
+  const { data: wallet } = useCreditBalance();
+  const balance = wallet?.creditBalance ?? user?.creditBalance ?? 0;
+  const room = wallet?.chargeableAmount ?? chargeableAmount(balance);
   const [amount, setAmount] = useState(() =>
     initialAmount ? Math.min(Math.ceil(initialAmount / 1000) * 1000, room) : 0,
   );
