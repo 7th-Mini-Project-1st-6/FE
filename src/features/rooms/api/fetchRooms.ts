@@ -1,4 +1,5 @@
 import { PAGE_SIZE } from "../constants";
+import { mockRoomImage } from "../lib/room-image";
 import type { RoomFilters, RoomListResponse, RoomSummary, RoomType } from "../types";
 
 export type RoomPageResult = RoomListResponse & {
@@ -37,14 +38,16 @@ function toRoomType(roomType: string | undefined): RoomType {
 }
 
 function normalizeBackendRoom(raw: BackendRoomItem): RoomSummary {
+  const type = toRoomType(raw.roomType);
+  const capacity = typeof raw.capacity === "number" ? raw.capacity : 1;
   return {
     id: String(raw.id),
     name: raw.name ?? "",
-    type: toRoomType(raw.roomType),
+    type,
     floor: typeof raw.floor === "number" ? raw.floor : 1,
-    capacity: typeof raw.capacity === "number" ? raw.capacity : 1,
+    capacity,
     pricePer30min: typeof raw.pricePer30min === "number" ? raw.pricePer30min : 0,
-    imageUrl: null,
+    imageUrl: mockRoomImage(type, capacity),
   };
 }
 

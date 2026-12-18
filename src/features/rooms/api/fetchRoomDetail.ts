@@ -1,6 +1,7 @@
 import { getBackendBaseUrl } from "@/lib/api-client";
 import { CLOSE_HOUR, OPEN_HOUR } from "@/lib/policy";
 import type { EquipmentId } from "../constants";
+import { mockRoomImage } from "../lib/room-image";
 import type { RoomDetail, RoomEquipment, RoomType } from "../types";
 
 /** 백엔드 GET /api/rooms/{id} 응답 */
@@ -38,9 +39,9 @@ function toRoomDetail(room: BackendRoom, equipments: BackendEquipment[]): RoomDe
     floor: room.floor,
     capacity: room.capacity,
     pricePer30min: room.pricePer30min,
-    imageUrl: null,
-    // 백엔드에 사진 · 운영 시간 · 이용 수칙이 없어 빈 값과 운영 정책 값으로 채운다
-    images: [],
+    // 백엔드에 사진 · 운영 시간 · 이용 수칙이 없어 목업 사진 · 운영 정책 값 · 빈 값으로 채운다
+    imageUrl: mockRoomImage(type, room.capacity),
+    images: [mockRoomImage(type, room.capacity)],
     description: room.description ?? "",
     openTime: hhmm(OPEN_HOUR),
     closeTime: hhmm(CLOSE_HOUR),
