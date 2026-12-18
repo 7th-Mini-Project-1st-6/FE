@@ -29,16 +29,16 @@ export type CurrentUser = {
   noShowCount: number;
   /** 이용 정지가 끝나는 시각(ISO). 정지 상태가 아니면 null. 정지 중 노쇼가 또 나면 168시간씩 늘어난다 */
   suspendedUntil: string | null;
-  /**
-   * 보유 크레딧. 결제하면 빠지고, 24시간 이상 전에 취소하면 돌아온다.
-   * TODO(백엔드): GET /api/members/me 응답에 아직 없어 추가를 요청했다. 그 전까지는 없을 수 있다
-   */
+  /** 보유 크레딧. 결제하면 빠지고, 24시간 이상 전에 취소하면 돌아온다 */
   creditBalance?: number;
   /**
-   * Pro 가 끝나 Basic 으로 돌아가는 시각(ISO). Pro 를 신청하지 않았으면 null.
-   * TODO(백엔드): 회원 정보에 아직 없어 추가를 요청할 것
+   * 마지막 Pro 이용 기간 "YYYY-MM-DDTHH:mm:ss" (KST). 신청한 적이 없으면 null.
+   * 만료 시각 = 30일째가 끝난 다음 날 00:00. 끝난 뒤에도 마지막 기간이 남는다
    */
-  proUntil?: string | null;
+  proStartedAt?: string | null;
+  proExpiresAt?: string | null;
+  /** 지금 Pro 를 쓸 수 있는지. 현재 등급은 grade 또는 proActive 로 본다 */
+  proActive?: boolean;
 };
 
 /** 노쇼 누적으로 신규 예약이 제한된 상태인지 */
@@ -47,6 +47,10 @@ export function isSuspended(user: Pick<CurrentUser, "suspendedUntil">, now = new
 }
 
 /** PATCH /api/members/me 로 바꿀 수 있는 값 */
+/**
+ * 저장된 회원 정보에서 바꿀 수 있는 값. PATCH /api/members/me 는 닉네임 · 프로필 이미지만 받고,
+ * 등급은 PATCH /api/members/me/grade 에서만 바꾼다
+ */
 export type UpdateMeInput = Partial<Pick<CurrentUser, "nickname" | "profileImageUrl" | "grade">>;
 
 export const NICKNAME_MIN = 2;

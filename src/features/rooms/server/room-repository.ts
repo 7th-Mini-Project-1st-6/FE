@@ -1,13 +1,6 @@
 import "server-only";
-import {
-  mockRoomDetail,
-  mockRoomReviews,
-  mockRooms,
-  toRoomSummary,
-  type MockRoom,
-} from "@/mocks/rooms";
+import { mockRoomDetail, mockRooms, toRoomSummary, type MockRoom } from "@/mocks/rooms";
 import { confirmedFor, confirmedOnDate } from "@/features/reservations/server/reservation-store";
-import { listWrittenReviews } from "./written-reviews";
 import { hashString } from "@/lib/random";
 import {
   CLOSE_HOUR,
@@ -17,13 +10,7 @@ import {
   SLOT_MINUTES,
   TIME_OPTIONS,
 } from "../constants";
-import type {
-  RoomAvailability,
-  RoomDetail,
-  RoomFilters,
-  RoomListResponse,
-  RoomReviewListResponse,
-} from "../types";
+import type { RoomAvailability, RoomDetail, RoomFilters, RoomListResponse } from "../types";
 
 /**
  * 회의실 조회 (서버 전용).
@@ -119,32 +106,7 @@ export async function searchRooms(
 export async function getRoomDetail(id: string): Promise<RoomDetail | null> {
   const room = mockRooms.find((r) => r.id === id);
   if (!room) return null;
-  const detail = mockRoomDetail(room);
-  // 회원이 새로 쓴 후기 수도 더한다
-  return { ...detail, reviewCount: detail.reviewCount + listWrittenReviews(id).length };
-}
-
-const REVIEW_PAGE_SIZE = 5;
-
-/** 공간 후기 (최신 이용일 순). 없는 id면 null */
-export async function getRoomReviews(
-  id: string,
-  cursor: string | null,
-  size: number | null = null,
-): Promise<RoomReviewListResponse | null> {
-  const room = mockRooms.find((r) => r.id === id);
-  if (!room) return null;
-  // 회원이 새로 쓴 후기를 맨 위에 둔다
-  const all = [...listWrittenReviews(room.id), ...mockRoomReviews(room)];
-  const offset = Math.max(0, Number(cursor) || 0);
-  const next = offset + (size ?? REVIEW_PAGE_SIZE);
-  const average = all.length ? all.reduce((sum, r) => sum + r.rating, 0) / all.length : 0;
-  return {
-    items: all.slice(offset, next),
-    nextCursor: next < all.length ? String(next) : null,
-    total: all.length,
-    averageRating: Math.round(average * 10) / 10,
-  };
+  return mockRoomDetail(room);
 }
 
 /**

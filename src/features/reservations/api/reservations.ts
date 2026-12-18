@@ -5,7 +5,6 @@ import type {
   ReservationListResponse,
   ReservationTab,
   ReservationUpdateInput,
-  ReviewInput,
 } from "../types";
 
 async function readError(res: Response) {
@@ -64,11 +63,10 @@ function normalizeReservation(item: BackendReservation): Reservation {
     end: endStr,
     people: item.attendeeCount ?? 1,
     equipments: [],
-    totalPrice: item.totalAmount ?? 0,
+    totalAmount: item.totalAmount ?? 0,
     status: item.status === "CANCELLED" ? "CANCELED" : item.status,
     canceledAt: item.cancelledAt ?? null,
     refundAmount: null,
-    reviewed: false,
   } as unknown as Reservation;
 }
 
@@ -97,48 +95,33 @@ export async function fetchMyReservations(
   } as ReservationListResponse;
 }
 
-export async function createReservation(input: {
-  roomId: number | string;
-  title?: string;
-  attendeeCount: number;
-  startAt: string;
-  endAt: string;
-}): Promise<Reservation> {
+/**
+ * 예약 등록 (백엔드 POST /api/reservations).
+ * 화면 입력(날짜 · 시작 · 끝 · 인원)을 백엔드 모양(startAt · endAt · attendeeCount)으로 바꿔 보낸다.
+ * TODO: 장비는 백엔드 장비 id(숫자)를 알아야 보낼 수 있어 아직 보내지 않는다
+ */
+export async function createReservation(input: ReservationInput): Promise<Reservation> {
   const res = await fetch("/api/reservations", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       roomId: Number(input.roomId),
-      title: input.title ?? "회의실 예약",
-      attendeeCount: input.attendeeCount,
-      startAt: input.startAt,
-      endAt: input.endAt,
+      title: "회의실 예약",
+      attendeeCount: input.people,
+      startAt: `${input.date}T${input.start}:00`,
+      endAt: `${input.date}T${input.end}:00`,
     }),
   });
   if (!res.ok) throw await readError(res);
   return normalizeReservation(await res.json());
 }
 
-export async function cancelReservation(id: string): Promise<Reservation> {
+/** 예약 취소 (백엔드 DELETE /api/reservations/{id}). 성공하면 204, 본문 없음 */
+export async function cancelReservation(id: string): Promise<void> {
   const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
   if (!res.ok) throw await readError(res);
-  const body = await res.json().catch(() => null);
-  if (body && body.id !== undefined) {
-    return normalizeReservation(body);
-  }
-  return { id, status: "CANCELED" } as unknown as Reservation;
-}
-
-export async function submitReview(id: string, input: ReviewInput): Promise<Reservation> {
-  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/review`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  if (!res.ok) throw await readError(res);
-  return res.json();
 }
 
 /** 예약 등록. 실패하면 서버 메시지와 상태 코드를 담은 에러 */

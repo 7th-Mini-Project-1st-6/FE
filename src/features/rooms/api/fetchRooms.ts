@@ -3,6 +3,7 @@ import { toSearchParams } from "../lib/filters";
 import type { RoomFilters, RoomListResponse, RoomSummary, RoomType } from "../types";
 
 export type RoomPageResult = RoomListResponse & {
+  seed: number;
   page: number;
   totalPages: number;
 };
@@ -33,8 +34,6 @@ function normalizeBackendRoom(raw: BackendRoomItem): RoomSummary {
     floor: typeof raw.floor === "number" ? raw.floor : 1,
     capacity: typeof raw.capacity === "number" ? raw.capacity : 1,
     pricePer30min: typeof raw.pricePer30min === "number" ? raw.pricePer30min : 0,
-    rating: 0,
-    reviewCount: 0,
     imageUrl: null,
   };
 }

@@ -18,7 +18,7 @@ export function PayReservationModal({
   onClose: () => void;
 }) {
   const payment = usePayReservation();
-  const credit = useCreditCheck(r.totalPrice);
+  const credit = useCreditCheck(r.totalAmount);
   const payable = isPayable(r);
   const busy = payment.isPending || payment.isSuccess;
 
@@ -46,7 +46,7 @@ export function PayReservationModal({
               payment.mutate({ id: r.id, roomId: r.room.id, date: r.date }, { onSuccess: onClose })
             }
           >
-            {busy ? "결제하는 중…" : `${formatCredit(r.totalPrice)} 결제하기`}
+            {busy ? "결제하는 중…" : `${formatCredit(r.totalAmount)} 결제하기`}
           </Button>
         </div>
       }
@@ -63,10 +63,10 @@ export function PayReservationModal({
 
         <div className="flex justify-between text-base font-bold">
           <span>결제 금액</span>
-          <span className="tabular-nums">{formatCredit(r.totalPrice)}</span>
+          <span className="tabular-nums">{formatCredit(r.totalAmount)}</span>
         </div>
 
-        <CreditPayment amount={r.totalPrice} />
+        <CreditPayment amount={r.totalAmount} />
 
         {!payable && <p className="text-danger text-sm">예약 시작 시각이 지나 결제할 수 없어요.</p>}
         {payment.isError && (

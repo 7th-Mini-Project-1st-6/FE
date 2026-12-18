@@ -109,7 +109,7 @@ export function ReservationComplete({ id }: { id: string }) {
               : "없음"}
           </dd>
           <dt className="text-sub">{r.paidAt ? "사용한 크레딧" : "결제할 크레딧"}</dt>
-          <dd className="font-semibold tabular-nums">{formatCredit(r.totalPrice)}</dd>
+          <dd className="font-semibold tabular-nums">{formatCredit(r.totalAmount)}</dd>
           {r.paidAt && typeof user?.creditBalance === "number" && (
             <>
               <dt className="text-sub">남은 크레딧</dt>

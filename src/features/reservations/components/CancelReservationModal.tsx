@@ -52,7 +52,7 @@ export function CancelReservationModal({
           <p className="bg-surface text-sub rounded-xl px-4 py-3 text-sm">
             아직 결제하지 않은 예약이라 취소해도 빠지는 크레딧이 없어요.
           </p>
-        ) : info.cancellable && r.totalPrice === 0 ? (
+        ) : info.cancellable && r.totalAmount === 0 ? (
           <p className="bg-surface text-sub rounded-xl px-4 py-3 text-sm">
             무료 예약이라 취소해도 빠지거나 돌려받는 크레딧이 없어요.
           </p>
@@ -64,7 +64,7 @@ export function CancelReservationModal({
             </div>
             <div className="flex justify-between">
               <dt className="text-sub">결제한 크레딧</dt>
-              <dd className="tabular-nums">{formatCredit(r.totalPrice)}</dd>
+              <dd className="tabular-nums">{formatCredit(r.totalAmount)}</dd>
             </div>
             <div className="flex justify-between text-base font-bold">
               <dt>돌려받을 크레딧</dt>

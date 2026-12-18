@@ -4,17 +4,25 @@ import { getSession } from "@/lib/session";
 import { findUserById, toCurrentUser, updateStoredUser } from "@/lib/users";
 import type { CurrentUser, UpdateMeInput } from "../types";
 import { creditOf } from "./credit-store";
-import { clearPro, proUntilOf } from "./pro-store";
+import { isProActive, proPeriodOf } from "./pro-store";
 
-/** 크레딧 잔액 · Pro 기간을 붙인다. Pro 기간이 지났으면 여기서 Basic 으로 돌린다 */
+/**
+ * 크레딧 잔액 · Pro 기간을 붙인다 (백엔드 회원 응답과 같은 필드).
+ * Pro 기간이 지났으면 여기서 Basic 으로 돌린다. 마지막 이용 기간은 그대로 둔다
+ */
 function withWallet(user: CurrentUser, now = new Date()): CurrentUser {
-  let proUntil = proUntilOf(user.id);
-  if (proUntil && new Date(proUntil) <= now) {
-    clearPro(user.id);
-    proUntil = null;
-    if (user.grade === "PRO") user = updateStoredUser(user.id, { grade: "BASIC" }) ?? user;
+  const period = proPeriodOf(user.id);
+  const proActive = isProActive(period, now);
+  if (!proActive && user.grade === "PRO") {
+    user = updateStoredUser(user.id, { grade: "BASIC" }) ?? user;
   }
-  return { ...user, proUntil, creditBalance: creditOf(user.id) };
+  return {
+    ...user,
+    creditBalance: creditOf(user.id),
+    proStartedAt: period?.proStartedAt ?? null,
+    proExpiresAt: period?.proExpiresAt ?? null,
+    proActive,
+  };
 }
 
 /**

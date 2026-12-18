@@ -6,7 +6,7 @@ import { payReservation } from "@/features/reservations/server/reservation-repos
  * (백엔드 feat/reservation-payment 와 같은 경로). 응답은 결제 기록(Payment)이고
  * 예약이 아니다. 크레딧이 모자라면 409
  */
-export async function POST(_request: Request, ctx: RouteContext<"/api/reservations/[id]/payment">) {
+export async function POST(_request: Request, ctx: RouteContext<"/tmp/reservations/[id]/payment">) {
   const unauthorized = await requireLogin();
   if (unauthorized) return unauthorized;
   const { id } = await ctx.params;

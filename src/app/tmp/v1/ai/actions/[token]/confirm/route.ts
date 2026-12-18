@@ -11,7 +11,7 @@ import type { ConfirmResult } from "@/features/assistant/types";
  */
 export async function POST(
   request: NextRequest,
-  ctx: RouteContext<"/api/v1/ai/actions/[token]/confirm">,
+  ctx: RouteContext<"/tmp/v1/ai/actions/[token]/confirm">,
 ) {
   const { token } = await ctx.params;
   const conversationId = request.nextUrl.searchParams.get("conversationId") ?? "";

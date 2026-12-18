@@ -6,7 +6,7 @@ import { getRoomAvailability } from "@/features/rooms/server/room-repository";
  * GET /api/rooms/:id/availability?date=YYYY-MM-DD — 하루 30분 칸별 예약 가능 여부
  * excludeReservationId: 예약 변경 중인 내 예약. 그 예약이 쓰던 칸 · 장비는 빈 것으로 본다
  */
-export async function GET(request: NextRequest, ctx: RouteContext<"/api/rooms/[id]/availability">) {
+export async function GET(request: NextRequest, ctx: RouteContext<"/tmp/rooms/[id]/availability">) {
   const { id } = await ctx.params;
   const date = request.nextUrl.searchParams.get("date");
   if (!date || !isValidDateString(date)) {

@@ -11,9 +11,14 @@ import { ChargeCreditModal } from "./ChargeCreditModal";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Pro 가 끝나기까지 남은 날 (오늘 포함, 올림) */
-export function proDaysLeft(proUntil: string, now = new Date()) {
-  return Math.max(0, Math.ceil((new Date(proUntil).getTime() - now.getTime()) / DAY_MS));
+/** Pro 가 끝나기까지 남은 날 (오늘 포함, 올림). proExpiresAt 은 "YYYY-MM-DDTHH:mm:ss" (KST) */
+export function proDaysLeft(proExpiresAt: string, now = new Date()) {
+  return Math.max(0, Math.ceil((new Date(proExpiresAt).getTime() - now.getTime()) / DAY_MS));
+}
+
+/** 지금 Pro 를 쓸 수 있는지 (proActive 가 없으면 등급으로 본다) */
+export function isProNow(user: CurrentUser) {
+  return user.proActive ?? user.grade === "PRO";
 }
 
 /** 오늘 신청하면 Basic 으로 돌아가는 시각 (30일째가 끝나는 다음 날 00:00) */
@@ -39,7 +44,7 @@ const BENEFITS = [
 export function ProModal({ user, onClose }: { user: CurrentUser; onClose: () => void }) {
   const start = useStartPro();
   const [charging, setCharging] = useState(false);
-  const isPro = user.grade === "PRO";
+  const isPro = isProNow(user);
   const balance = user.creditBalance ?? 0;
   const enough = balance >= PRO_FEE;
 
@@ -73,13 +78,13 @@ export function ProModal({ user, onClose }: { user: CurrentUser; onClose: () => 
         <div className="space-y-5 px-5 py-5 text-sm">
           {isPro ? (
             <div className="bg-accent-soft rounded-xl px-4 py-3">
-              {user.proUntil ? (
+              {user.proExpiresAt ? (
                 <>
                   <p className="text-accent text-base font-bold">
-                    {proDaysLeft(user.proUntil)}일 남았어요
+                    {proDaysLeft(user.proExpiresAt)}일 남았어요
                   </p>
                   <p className="mt-1">
-                    {formatDateTime(new Date(user.proUntil))}에 Basic으로 돌아가요.
+                    {formatDateTime(new Date(user.proExpiresAt))}에 Basic으로 돌아가요.
                   </p>
                 </>
               ) : (

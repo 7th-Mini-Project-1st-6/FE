@@ -8,7 +8,7 @@ import { useCurrentUser } from "../hooks/useCurrentUser";
 import { GradeBadge } from "./GradeBadge";
 import { ChargeCreditModal } from "./ChargeCreditModal";
 import { CreditHistory } from "./CreditHistory";
-import { ProModal, proDaysLeft } from "./ProModal";
+import { ProModal, isProNow, proDaysLeft } from "./ProModal";
 import { ProfileEditModal } from "./ProfileEditModal";
 import { ProfileSection } from "./ProfileSection";
 import { UsageStatus } from "./UsageStatus";
@@ -85,15 +85,15 @@ export function ProfileView() {
           <dt className="text-sub">회원등급</dt>
           <dd>
             <GradeBadge grade={user.grade} />
-            {user.grade === "PRO" && user.proUntil && (
-              <span className="text-sub ml-2 text-xs">{proDaysLeft(user.proUntil)}일 남음</span>
+            {isProNow(user) && user.proExpiresAt && (
+              <span className="text-sub ml-2 text-xs">{proDaysLeft(user.proExpiresAt)}일 남음</span>
             )}
             <button
               type="button"
               onClick={() => setPanel("pro")}
               className="text-sub hover:text-text mt-1.5 block text-xs underline underline-offset-2"
             >
-              {user.grade === "PRO" ? "Pro 기간 보기" : "Pro 신청하기"}
+              {isProNow(user) ? "Pro 기간 보기" : "Pro 신청하기"}
             </button>
           </dd>
         </dl>

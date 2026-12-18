@@ -112,7 +112,7 @@ export function EditReservationModal({
             renderFooter={({ total, disabled, hint, summary, submit }) => {
               const unchanged = !!summary && isSame(r, summary);
               const priceChanged =
-                r.status === "CONFIRMED" && total !== null && total !== r.totalPrice;
+                r.status === "CONFIRMED" && total !== null && total !== r.totalAmount;
               const tooSoon =
                 !!summary && !isChangeableTime(new Date(`${summary.date}T${summary.start}:00`));
               const blocked = priceChanged || tooSoon;
@@ -130,7 +130,7 @@ export function EditReservationModal({
                   <dl className="mb-3 space-y-1 text-sm">
                     <div className="flex justify-between">
                       <dt className="text-sub">지금 결제 금액</dt>
-                      <dd className="tabular-nums">{formatCredit(r.totalPrice)}</dd>
+                      <dd className="tabular-nums">{formatCredit(r.totalAmount)}</dd>
                     </div>
                     <div className="flex justify-between font-bold">
                       <dt>바꾼 뒤 금액</dt>

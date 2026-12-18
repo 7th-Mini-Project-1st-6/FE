@@ -62,7 +62,7 @@ function seed(): Reservation[] {
       end: toTime(p.start + p.hours),
       people: Math.min(room.capacity, 2 + (h % 4)),
       equipments: rented.map((e) => ({ id: e.id, name: e.label, quantity: 1 })),
-      totalPrice,
+      totalAmount: totalPrice,
       status: p.status,
       paidAt:
         p.status === "PENDING_PAYMENT"
@@ -70,8 +70,6 @@ function seed(): Reservation[] {
           : new Date(`${addDays(date, -5)}T12:00:00`).toISOString(),
       canceledAt: canceled ? new Date(`${addDays(date, -3)}T12:00:00`).toISOString() : null,
       refundAmount: canceled ? (i % 2 ? totalPrice : 0) : null,
-      // 오래된 이용 완료 예약 몇 개는 이미 후기를 쓴 상태로 둔다
-      reviewed: p.status === "COMPLETED" && p.day <= -15 && i % 2 === 0,
     };
   });
 }
