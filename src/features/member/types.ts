@@ -23,7 +23,7 @@ export type CurrentUser = {
   email: string;
   /** 010-0000-0000 형식. 등록하지 않았으면 null */
   phone: string | null;
-  nickname: string;
+  nickname: string | null;
   profileImageUrl: string | null;
   grade: MemberGrade;
   noShowCount: number;

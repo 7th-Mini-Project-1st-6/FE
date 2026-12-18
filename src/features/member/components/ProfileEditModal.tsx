@@ -27,15 +27,18 @@ function readAsDataUrl(file: File) {
  * TODO(백엔드): 이미지는 지금 data URL로 보낸다. 파일 저장소가 생기면 업로드 후 URL만 보내도록 바꾼다.
  */
 export function ProfileEditModal({ user, onClose }: Props) {
-  const [nickname, setNickname] = useState(user.nickname);
+  const initialNickname = user.nickname ?? "";
+  const [nickname, setNickname] = useState<string>(initialNickname);
   const [image, setImage] = useState(user.profileImageUrl);
   const [imageError, setImageError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const update = useUpdateMe();
 
-  const nicknameError = validateNickname(nickname);
-  const changed = nickname.trim() !== user.nickname || image !== user.profileImageUrl;
+  const safeNickname = nickname ?? "";
+  const trimmedNickname = safeNickname.trim();
+  const nicknameError = validateNickname(safeNickname);
+  const changed = trimmedNickname !== initialNickname.trim() || image !== user.profileImageUrl;
 
   async function handleFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -52,7 +55,7 @@ export function ProfileEditModal({ user, onClose }: Props) {
     if (nicknameError || !changed) return;
     update.mutate(
       {
-        ...(nickname.trim() !== user.nickname && { nickname: nickname.trim() }),
+        ...(trimmedNickname !== initialNickname.trim() && { nickname: trimmedNickname }),
         ...(image !== user.profileImageUrl && { profileImageUrl: image }),
       },
       { onSuccess: onClose },
@@ -77,7 +80,7 @@ export function ProfileEditModal({ user, onClose }: Props) {
     >
       <div className="space-y-6 px-5 py-6">
         <div className="flex flex-col items-center gap-3">
-          <Avatar src={image} alt={`${nickname} 프로필 이미지`} size={88} />
+          <Avatar src={image} alt={`${trimmedNickname || "회원"} 프로필 이미지`} size={88} />
           <div className="flex gap-2">
             <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()}>
               사진 변경
@@ -103,11 +106,11 @@ export function ProfileEditModal({ user, onClose }: Props) {
           <span className="mb-2 flex justify-between text-sm font-semibold">
             닉네임
             <span className="text-sub font-normal tabular-nums">
-              {nickname.trim().length} / {NICKNAME_MAX}
+              {trimmedNickname.length} / {NICKNAME_MAX}
             </span>
           </span>
           <input
-            value={nickname}
+            value={safeNickname}
             onChange={(e) => setNickname(e.target.value)}
             onBlur={() => setTouched(true)}
             maxLength={NICKNAME_MAX + 4}

@@ -8,6 +8,7 @@ import { useCurrentUser } from "../hooks/useCurrentUser";
 import { GradeBadge } from "./GradeBadge";
 import { ChargeCreditModal } from "./ChargeCreditModal";
 import { CreditHistory } from "./CreditHistory";
+import { cn } from "@/lib/cn";
 import { ProModal, isProNow, proDaysLeft } from "./ProModal";
 import { ProfileEditModal } from "./ProfileEditModal";
 import { ProfileSection } from "./ProfileSection";
@@ -66,7 +67,7 @@ export function ProfileView() {
     <div className="space-y-10">
       <section aria-label="내 정보">
         <div className="flex items-center justify-between gap-4">
-          <Avatar src={user.profileImageUrl} alt={`${user.nickname} 프로필 이미지`} size={72} />
+          <Avatar src={user.profileImageUrl} alt={`${user.nickname ?? "회원"} 프로필 이미지`} size={72} />
           <Button variant="secondary" size="sm" onClick={() => setPanel("edit")}>
             수정
           </Button>
@@ -74,7 +75,7 @@ export function ProfileView() {
 
         <dl className="mt-6 grid grid-cols-[5.5rem_1fr] gap-x-4 gap-y-4 text-sm">
           <dt className="text-sub">닉네임</dt>
-          <dd className="min-w-0 truncate font-semibold">{user.nickname}</dd>
+          <dd className={cn("min-w-0 truncate font-semibold", !user.nickname && "text-sub font-normal")}> {user.nickname ?? "닉네임이 등록되지 않았어요"}</dd>
 
           <dt className="text-sub">이메일</dt>
           <dd className="min-w-0 truncate">{user.email}</dd>
