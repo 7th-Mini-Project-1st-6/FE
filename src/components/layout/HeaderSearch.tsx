@@ -39,7 +39,7 @@ export function HeaderSearch({ className }: { className?: string }) {
         type="search"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="회의실 이름이나 층으로 찾아보세요"
+        placeholder="회의실 이름으로 찾아보세요"
         aria-label="회의실 검색"
         className="border-border bg-surface placeholder:text-sub focus:border-accent focus:bg-bg h-11 w-full rounded-full border pr-12 pl-5 text-sm outline-none"
       />
