@@ -1,5 +1,4 @@
 import { PAGE_SIZE } from "../constants";
-import { toSearchParams } from "../lib/filters";
 import type { RoomFilters, RoomListResponse, RoomSummary, RoomType } from "../types";
 
 export type RoomPageResult = RoomListResponse & {
@@ -49,6 +48,25 @@ function normalizeBackendRoom(raw: BackendRoomItem): RoomSummary {
   };
 }
 
+/**
+ * 목록 요청 주소. page는 0부터.
+ * - 날짜 · 시작 · 끝 시간을 고르면: 빈 회의실 검색 GET /api/rooms/available (인원 없으면 1명)
+ * - 아니면: 공간 목록 GET /api/rooms (인원 headCount · 이름 검색 q는 있을 때만)
+ * TODO(백엔드): 빈 회의실 검색은 이름 검색(q)을 받지 않아, 날짜 · 시간과 함께 쓰면 검색어는 무시된다
+ */
+function roomListUrl(filters: RoomFilters, page: number, size: number): string {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (filters.date && filters.start && filters.end) {
+    params.set("startAt", `${filters.date}T${filters.start}:00`);
+    params.set("endAt", `${filters.date}T${filters.end}:00`);
+    params.set("headCount", String(filters.people ?? 1));
+    return `/api/rooms/available?${params}`;
+  }
+  if (filters.people) params.set("headCount", String(filters.people));
+  if (filters.q) params.set("q", filters.q);
+  return `/api/rooms?${params}`;
+}
+
 export async function fetchRooms(
   filters: RoomFilters,
   options: { page?: number; pageSize?: number } = {},
@@ -56,12 +74,7 @@ export async function fetchRooms(
   const uiPage = Math.max(1, options.page ?? 1);
   const pageSize = options.pageSize ?? PAGE_SIZE;
 
-  const params = toSearchParams(filters);
-  // offset 0처리 ㅡ uiPage - 1 전달
-  params.set("page", String(uiPage - 1));
-  params.set("size", String(pageSize));
-
-  const res = await fetch(`/api/rooms?${params.toString()}`, { cache: "no-store" });
+  const res = await fetch(roomListUrl(filters, uiPage - 1, pageSize), { cache: "no-store" });
   if (!res.ok) {
     throw new Error(`회의실 목록을 불러오지 못했어요 (${res.status})`);
   }
