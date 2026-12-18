@@ -1,5 +1,6 @@
 import { requireLogin } from "@/features/member/server/require-login";
 import {
+  cancelMyReservation,
   getMyReservation,
   updateReservation,
 } from "@/features/reservations/server/reservation-repository";
@@ -43,4 +44,18 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/reservatio
   } as ReservationUpdateInput);
   if (!result.ok) return Response.json({ message: result.message }, { status: result.status });
   return Response.json(result.reservation);
+}
+
+/**
+ * DELETE /api/reservations/:id — 예약 취소 (백엔드와 같음)
+ * 시작 24시간 전까지는 결제한 크레딧을 모두 돌려준다. 성공하면 204 (본문 없음)
+ */
+export async function DELETE(_request: Request, ctx: RouteContext<"/api/reservations/[id]">) {
+  const unauthorized = await requireLogin();
+  if (unauthorized) return unauthorized;
+  const { id } = await ctx.params;
+  const result = await cancelMyReservation(id);
+  if (!result) return Response.json({ message: "예약을 찾을 수 없어요." }, { status: 404 });
+  if (!result.ok) return Response.json({ message: result.message }, { status: 409 });
+  return new Response(null, { status: 204 });
 }

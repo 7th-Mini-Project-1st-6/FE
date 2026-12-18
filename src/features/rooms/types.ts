@@ -13,8 +13,6 @@ export type RoomSummary = {
   capacity: number;
   /** 30분당 이용 요금 (크레딧, 1크레딧 = 1원). 백엔드 pricePer30min */
   pricePer30min: number;
-  rating: number;
-  reviewCount: number;
   imageUrl: string | null;
 };
 
@@ -59,23 +57,6 @@ export type RoomDetail = RoomSummary & {
   rules: string[] | null;
   /** 이 공간과 함께 빌릴 수 있는 공용 장비 */
   equipments: RoomEquipment[];
-};
-
-export type RoomReview = {
-  id: string;
-  nickname: string;
-  /** 1~5 */
-  rating: number;
-  content: string;
-  /** 이용일 YYYY-MM-DD */
-  usedAt: string;
-};
-
-export type RoomReviewListResponse = {
-  items: RoomReview[];
-  nextCursor: string | null;
-  total: number;
-  averageRating: number;
 };
 
 /** 하루 예약 가능 시간표. 30분 단위 칸 */

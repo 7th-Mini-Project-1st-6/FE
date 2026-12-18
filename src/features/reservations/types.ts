@@ -40,34 +40,7 @@ export type Reservation = {
   /** 취소된 예약만: 취소 시각(ISO)과 돌려받은 크레딧 */
   canceledAt: string | null;
   refundAmount: number | null;
-  /** 이용 완료 예약에 후기를 썼는지. 예약 하나에 후기 하나 */
-  reviewed: boolean;
 };
-
-/** 후기: 별점 1~5, 내용 10~500자 */
-export const REVIEW_CONTENT_MIN = 10;
-export const REVIEW_CONTENT_MAX = 500;
-export const RATING_LABELS = [
-  "별로예요",
-  "아쉬워요",
-  "보통이에요",
-  "좋았어요",
-  "최고예요",
-] as const;
-
-export type ReviewInput = { rating: number; content: string };
-
-/** 입력값 검사. 문제가 없으면 null */
-export function validateReview(input: Partial<ReviewInput>): string | null {
-  const { rating, content } = input;
-  if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) {
-    return "별점을 골라 주세요.";
-  }
-  const length = typeof content === "string" ? content.trim().length : 0;
-  if (length < REVIEW_CONTENT_MIN) return `후기를 ${REVIEW_CONTENT_MIN}자 이상 써 주세요.`;
-  if (length > REVIEW_CONTENT_MAX) return `후기는 ${REVIEW_CONTENT_MAX}자까지 쓸 수 있어요.`;
-  return null;
-}
 
 /** 예약 등록 요청 (POST /api/reservations). 장비 대여도 함께 보낸다 */
 export type ReservationInput = {

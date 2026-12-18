@@ -5,7 +5,6 @@ import { isSuspended } from "@/features/member/types";
 import { TIME_OPTIONS } from "@/features/rooms/constants";
 import { bookableDateRange, MAX_BOOKING_SLOTS } from "@/features/rooms/lib/filters";
 import { getRoomAvailability, getRoomDetail } from "@/features/rooms/server/room-repository";
-import { addWrittenReview } from "@/features/rooms/server/written-reviews";
 import { isValidDateString } from "@/lib/date";
 import { formatCredit } from "@/lib/credit";
 import {
@@ -23,7 +22,6 @@ import type {
   ReservationListResponse,
   ReservationTab,
   ReservationUpdateInput,
-  ReviewInput,
 } from "../types";
 import { all, nextReservationId } from "./reservation-store";
 
@@ -109,28 +107,6 @@ function toPayment(r: Reservation): Payment | null {
     createdAt: r.paidAt,
     updatedAt: (refunded && r.canceledAt) || r.paidAt,
   };
-}
-
-export type ReviewResult = { ok: true; reservation: Reservation } | { ok: false; message: string };
-
-/** 이용 완료한 예약에 후기를 남긴다. 예약 하나에 한 번만 */
-export async function writeReview(id: string, input: ReviewInput): Promise<ReviewResult | null> {
-  const r = all().find((x) => x.id === id);
-  if (!r) return null;
-  if (r.status !== "COMPLETED") {
-    return { ok: false, message: "이용을 마친 예약에만 후기를 쓸 수 있어요." };
-  }
-  if (r.reviewed) return { ok: false, message: "이미 후기를 쓴 예약이에요." };
-  const me = await getMe();
-  addWrittenReview(r.room.id, {
-    id: `${r.id}-review`,
-    nickname: me?.nickname ?? "회원",
-    rating: input.rating,
-    content: input.content.trim(),
-    usedAt: r.date,
-  });
-  r.reviewed = true;
-  return { ok: true, reservation: r };
 }
 
 /** 내 예약 한 건. 없으면 null (다른 회원 예약도 null) */
@@ -276,7 +252,6 @@ export async function createReservation(
     paidAt: null,
     canceledAt: null,
     refundAmount: null,
-    reviewed: false,
   };
   all().push(reservation);
   return { ok: true, reservation };

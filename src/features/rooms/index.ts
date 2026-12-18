@@ -7,4 +7,4 @@ export * from "./constants";
 export type { RoomFilters, RoomListResponse, RoomSummary } from "./types";
 export { RoomDetailSkeleton } from "./components/detail/RoomDetailSkeleton";
 export { RoomDetailView } from "./components/detail/RoomDetailView";
-export type { RoomDetail, RoomReview } from "./types";
+export type { RoomDetail } from "./types";

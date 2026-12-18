@@ -1,5 +1,5 @@
 import { EQUIPMENT, type EquipmentId } from "@/features/rooms/constants";
-import type { RoomDetail, RoomReview, RoomSummary, RoomType } from "@/features/rooms/types";
+import type { RoomDetail, RoomSummary, RoomType } from "@/features/rooms/types";
 import { hashString, seededRandom } from "@/lib/random";
 
 /** 목업 회의실: API 목록 항목 + 빌릴 수 있는 장비 (상세 · 시간표 응답에서 쓴다) */
@@ -48,18 +48,17 @@ const ROOM_PLAN: Array<{
 
 function generateRooms(): MockRoom[] {
   const rand = seededRandom(20261217);
-  return ROOM_PLAN.map((plan, i) => ({
-    id: String(i + 1),
-    ...plan,
+  return ROOM_PLAN.map((plan, i) => {
     // 공용 장비는 회의실과 함께만 빌린다 (1인 좌석은 없음)
-    equipment:
+    const equipment =
       plan.type === "SEAT"
         ? []
-        : EQUIPMENT.filter(() => rand() < 0.75).map((e) => e.id as EquipmentId),
-    rating: Math.round((3.8 + rand() * 1.2) * 10) / 10,
-    reviewCount: 3 + Math.floor(rand() * 60),
-    imageUrl: null,
-  }));
+        : EQUIPMENT.filter(() => rand() < 0.75).map((e) => e.id as EquipmentId);
+    // 예전 별점 · 후기 수가 쓰던 난수 두 개를 건너뛰어 회의실별 장비 배치를 그대로 둔다
+    rand();
+    rand();
+    return { id: String(i + 1), ...plan, equipment, imageUrl: null };
+  });
 }
 
 export const mockRooms: MockRoom[] = generateRooms();
@@ -103,29 +102,4 @@ export function mockRoomDetail(room: MockRoom): RoomDetail {
       pricePer30min: e.pricePer30min,
     })),
   };
-}
-
-const REVIEW_NICKNAMES = ["회의왕", "브레인", "스프린트", "데일리", "킥오프", "리뷰어", "스탠드업"];
-const REVIEW_CONTENTS = [
-  "깨끗하고 조용해서 집중이 잘 됐어요. 모니터 연결도 바로 됐어요.",
-  "외부 미팅 장소로 좋았어요. 안내가 친절했어요.",
-  "화상회의 캠 화질이 괜찮았어요. 다음에도 이용할게요.",
-  "테이블이 넓어서 여럿이 쓰기 좋았어요. 다만 에어컨이 조금 셌어요.",
-  "체크인이 간단하고 안내가 잘 돼 있었어요.",
-];
-
-/** 후기 목업. 회의실 id로 항상 같은 후기를 만든다 */
-export function mockRoomReviews(room: RoomSummary): RoomReview[] {
-  const rand = seededRandom(hashString(room.id));
-  return Array.from({ length: room.reviewCount }, (_, i) => {
-    const day = 1 + Math.floor(rand() * 28);
-    const month = 1 + Math.floor(rand() * 11);
-    return {
-      id: `${room.id}-review-${i}`,
-      nickname: REVIEW_NICKNAMES[Math.floor(rand() * REVIEW_NICKNAMES.length)],
-      rating: Math.max(1, Math.min(5, Math.round(room.rating + (rand() - 0.5) * 2))),
-      content: REVIEW_CONTENTS[Math.floor(rand() * REVIEW_CONTENTS.length)],
-      usedAt: `2026-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
-    };
-  }).sort((a, b) => b.usedAt.localeCompare(a.usedAt));
 }

@@ -2,7 +2,7 @@ import type { RoomDetail } from "../../types";
 import { BookingPanel } from "./BookingPanel";
 import { RoomGallery } from "./RoomGallery";
 import { RoomHeader } from "./RoomHeader";
-import { RoomTabs } from "./RoomTabs";
+import { RoomInfoTab } from "./RoomInfoTab";
 
 /**
  * 공간 상세 화면.
@@ -19,7 +19,7 @@ export function RoomDetailView({ room }: { room: RoomDetail }) {
             <RoomHeader room={room} />
           </div>
           <div className="mt-8">
-            <RoomTabs room={room} />
+            <RoomInfoTab room={room} />
           </div>
         </div>
         <div>

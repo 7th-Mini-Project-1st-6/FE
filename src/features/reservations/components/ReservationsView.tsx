@@ -19,7 +19,6 @@ import { CancelReservationModal } from "./CancelReservationModal";
 import { EditReservationModal } from "./EditReservationModal";
 import { PayReservationModal } from "./PayReservationModal";
 import { ReservationCard } from "./ReservationCard";
-import { ReviewModal } from "./ReviewModal";
 
 const EMPTY: Record<ReservationTab, string> = {
   upcoming: "이용 예정인 예약이 없어요",
@@ -42,7 +41,6 @@ export function ReservationsView() {
   const [canceling, setCanceling] = useState<Reservation | null>(null);
   const [editing, setEditing] = useState<Reservation | null>(null);
   const [paying, setPaying] = useState<Reservation | null>(null);
-  const [reviewing, setReviewing] = useState<Reservation | null>(null);
 
   const { data, status, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useMyReservations(tab);
@@ -139,7 +137,6 @@ export function ReservationsView() {
                 onCancel={setCanceling}
                 onEdit={setEditing}
                 onPay={setPaying}
-                onReview={setReviewing}
               />
             ))}
             {hasNextPage && (
@@ -167,13 +164,6 @@ export function ReservationsView() {
           key={editing.id}
           reservation={editing}
           onClose={() => setEditing(null)}
-        />
-      )}
-      {reviewing && (
-        <ReviewModal
-          key={reviewing.id}
-          reservation={reviewing}
-          onClose={() => setReviewing(null)}
         />
       )}
     </div>

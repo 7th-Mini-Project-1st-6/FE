@@ -20,11 +20,10 @@ type Props = {
   onCancel: (reservation: Reservation) => void;
   onEdit: (reservation: Reservation) => void;
   onPay: (reservation: Reservation) => void;
-  onReview: (reservation: Reservation) => void;
 };
 
-/** 예약 한 건. 상태에 따라 결제 · 변경 · 취소 · 후기 쓰기 버튼이 바뀐다 */
-export function ReservationCard({ reservation: r, onCancel, onEdit, onPay, onReview }: Props) {
+/** 예약 한 건. 상태에 따라 결제 · 변경 · 취소 버튼이 바뀐다 */
+export function ReservationCard({ reservation: r, onCancel, onEdit, onPay }: Props) {
   const { startAt, endAt } = reservationTimes(r);
   const hours = (endAt.getTime() - startAt.getTime()) / 3_600_000;
   const inUse = isInUse(r);
@@ -116,14 +115,6 @@ export function ReservationCard({ reservation: r, onCancel, onEdit, onPay, onRev
               예약 취소
             </Button>
           </div>
-        </div>
-      )}
-
-      {r.status === "COMPLETED" && (
-        <div className="mt-4 flex justify-end">
-          <Button variant="secondary" size="sm" disabled={r.reviewed} onClick={() => onReview(r)}>
-            {r.reviewed ? "후기 작성 완료" : "후기 쓰기"}
-          </Button>
         </div>
       )}
     </article>

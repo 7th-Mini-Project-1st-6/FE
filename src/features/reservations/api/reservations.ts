@@ -5,7 +5,6 @@ import type {
   ReservationListResponse,
   ReservationTab,
   ReservationUpdateInput,
-  ReviewInput,
 } from "../types";
 
 async function readError(res: Response) {
@@ -24,22 +23,12 @@ export async function fetchMyReservations(
   return res.json();
 }
 
-export async function cancelReservation(id: string): Promise<Reservation> {
-  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/cancel`, {
-    method: "PATCH",
+/** 예약 취소 (백엔드 DELETE /api/reservations/{id}). 성공하면 204, 본문 없음 */
+export async function cancelReservation(id: string): Promise<void> {
+  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`, {
+    method: "DELETE",
   });
   if (!res.ok) throw await readError(res);
-  return res.json();
-}
-
-export async function submitReview(id: string, input: ReviewInput): Promise<Reservation> {
-  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/review`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  if (!res.ok) throw await readError(res);
-  return res.json();
 }
 
 /** 예약 등록. 실패하면 서버 메시지와 상태 코드를 담은 에러 */

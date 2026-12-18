@@ -41,10 +41,6 @@ export function RoomCard({ room, query, showAvailable }: RoomCardProps) {
             <Icon name="users" size={13} />
             최대 {room.capacity}명
           </span>
-          <span className="inline-flex items-center gap-0.5">
-            <Icon name="star" size={13} />
-            {room.rating.toFixed(1)} ({room.reviewCount})
-          </span>
         </div>
         <p className="pt-1 text-sm">
           <strong className="text-base font-bold">{room.pricePer30min.toLocaleString()}</strong>{" "}
