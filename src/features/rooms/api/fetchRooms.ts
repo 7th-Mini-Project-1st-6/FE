@@ -1,4 +1,5 @@
 import { PAGE_SIZE } from "../constants";
+import { mockRoomImage } from "../lib/room-image";
 import type { RoomFilters, RoomListResponse, RoomSummary, RoomType } from "../types";
 
 export type RoomPageResult = RoomListResponse & {
@@ -37,25 +38,28 @@ function toRoomType(roomType: string | undefined): RoomType {
 }
 
 function normalizeBackendRoom(raw: BackendRoomItem): RoomSummary {
+  const type = toRoomType(raw.roomType);
+  const capacity = typeof raw.capacity === "number" ? raw.capacity : 1;
   return {
     id: String(raw.id),
     name: raw.name ?? "",
-    type: toRoomType(raw.roomType),
+    type,
     floor: typeof raw.floor === "number" ? raw.floor : 1,
-    capacity: typeof raw.capacity === "number" ? raw.capacity : 1,
+    capacity,
     pricePer30min: typeof raw.pricePer30min === "number" ? raw.pricePer30min : 0,
-    imageUrl: null,
+    imageUrl: mockRoomImage(type, capacity),
   };
 }
 
 /**
  * 목록 요청 주소. page는 0부터.
  * - 날짜 · 시작 · 끝 시간을 고르면: 빈 회의실 검색 GET /api/rooms/available (인원 없으면 1명)
- * - 아니면: 공간 목록 GET /api/rooms (인원 headCount · 이름 검색 q는 있을 때만)
- * TODO(백엔드): 빈 회의실 검색은 이름 검색(q)을 받지 않아, 날짜 · 시간과 함께 쓰면 검색어는 무시된다
+ * - 아니면: 공간 목록 GET /api/rooms (인원 headCount는 있을 때만)
+ * 이름 검색 q는 두 API 모두 있을 때만 붙인다
  */
 function roomListUrl(filters: RoomFilters, page: number, size: number): string {
   const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (filters.q) params.set("q", filters.q);
   if (filters.date && filters.start && filters.end) {
     params.set("startAt", `${filters.date}T${filters.start}:00`);
     params.set("endAt", `${filters.date}T${filters.end}:00`);
@@ -63,7 +67,6 @@ function roomListUrl(filters: RoomFilters, page: number, size: number): string {
     return `/api/rooms/available?${params}`;
   }
   if (filters.people) params.set("headCount", String(filters.people));
-  if (filters.q) params.set("q", filters.q);
   return `/api/rooms?${params}`;
 }
 
