@@ -91,11 +91,11 @@ export function EditReservationModal({
             <Skeleton className="h-64 rounded-xl" />
             <Skeleton className="h-24 rounded-xl" />
           </div>
-        ) : room.isError ? (
+        ) : room.isError || !room.data ? (
           <EmptyState
             icon="search"
             title="공간 정보를 불러오지 못했어요"
-            description={room.error.message}
+            description={room.error?.message ?? "없는 공간이에요."}
           />
         ) : (
           <BookingForm
