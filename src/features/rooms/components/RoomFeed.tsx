@@ -1,7 +1,10 @@
 "use client";
 
-import { Button, EmptyState, InfiniteScrollTrigger } from "@/components/ui";
-import { useRoomFeed } from "../hooks/useRoomFeed";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Button, EmptyState, Skeleton } from "@/components/ui";
+import { fetchRooms } from "../api/fetchRooms";
+import { PAGE_SIZE } from "../constants";
 import { useRoomFilters } from "../hooks/useRoomFilters";
 import { hasAnyFilter, toSearchParams } from "../lib/filters";
 import { RoomCard } from "./RoomCard";
@@ -18,24 +21,44 @@ function SkeletonGrid({ count }: { count: number }) {
   );
 }
 
-/** 메인 회의실 목록: 필터·검색 결과 또는 (아무 조건 없으면) 무작위 목록을 무한 스크롤 */
+/** 메인 회의실 목록: 필터·검색 결과 또는 전체 목록을 페이지 단위로 조회 */
 export function RoomFeed() {
   const { filters, resetFilters } = useRoomFilters();
-  const { data, status, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useRoomFeed(filters);
+  const [page, setPage] = useState(1);
+  const [seed] = useState(() => Math.floor(Math.random() * 100000));
 
+  const filterKey = toSearchParams(filters).toString();
   const filtered = hasAnyFilter(filters);
-  const total = data?.pages[0]?.total ?? 0;
-  const rooms = data?.pages.flatMap((page) => page.items) ?? [];
 
-  // 상세 화면 예약 모달의 초기값으로 넘길 조건
-  const detailQuery = toSearchParams({ ...filters, q: "" }).toString();
+  useEffect(() => {
+    setPage(1);
+  }, [filterKey]);
+
+  const { data, status, error, refetch, isFetching } = useQuery({
+    queryKey: ["rooms", "paged", filterKey, page, seed],
+    queryFn: () => fetchRooms(filters, { page, pageSize: PAGE_SIZE, seed }),
+    placeholderData: (prev) => prev,
+  });
+
+  const rooms = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
+  const currentPage = data?.page ?? page;
+
+  const detailQuery = toSearchParams({ ...filters, q: "", regions: [] }).toString();
 
   const heading = filters.q
     ? `'${filters.q}' 검색 결과`
     : filtered
       ? "조건에 맞는 회의실"
       : "지금 예약할 수 있는 회의실";
+
+  function handlePageChange(nextPage: number) {
+    setPage(nextPage);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
 
   return (
     <section aria-labelledby="room-feed-heading">
@@ -64,7 +87,7 @@ export function RoomFeed() {
       {status === "success" && rooms.length === 0 && (
         <EmptyState
           title="조건에 맞는 회의실이 없어요"
-          description="날짜·시간이나 인원 조건을 바꿔 보세요."
+          description="지역을 넓히거나 날짜·인원 조건을 바꿔 보세요."
           action={
             filtered && (
               <Button variant="secondary" onClick={resetFilters}>
@@ -87,18 +110,31 @@ export function RoomFeed() {
               />
             ))}
           </RoomGrid>
-          {isFetchingNextPage && (
-            <div className="mt-8">
-              <SkeletonGrid count={4} />
-            </div>
-          )}
-          <InfiniteScrollTrigger
-            onReach={() => fetchNextPage()}
-            disabled={!hasNextPage || isFetchingNextPage}
-          />
-          {!hasNextPage && filtered && (
-            <p className="text-sub py-10 text-center text-sm">마지막 회의실까지 모두 봤어요.</p>
-          )}
+
+          <nav
+            aria-label="회의실 목록 페이지 이동"
+            className="mt-10 flex items-center justify-center gap-4"
+          >
+            <Button
+              variant="secondary"
+              disabled={currentPage <= 1 || isFetching}
+              onClick={() => handlePageChange(currentPage - 1)}
+            >
+              이전
+            </Button>
+
+            <span className="text-sub text-sm font-medium">
+              {currentPage} / {totalPages} 페이지
+            </span>
+
+            <Button
+              variant="secondary"
+              disabled={currentPage >= totalPages || isFetching}
+              onClick={() => handlePageChange(currentPage + 1)}
+            >
+              다음
+            </Button>
+          </nav>
         </>
       )}
     </section>
