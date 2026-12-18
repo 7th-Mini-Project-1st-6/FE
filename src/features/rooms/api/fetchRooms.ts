@@ -1,4 +1,3 @@
-import { SAMPLE_ROOMS } from "@/mocks/rooms";
 import { PAGE_SIZE } from "../constants";
 import { toSearchParams } from "../lib/filters";
 import type { RoomFilters, RoomListResponse, RoomSummary, RoomType } from "../types";
@@ -8,41 +7,35 @@ export type RoomPageResult = RoomListResponse & {
   totalPages: number;
 };
 
-type RawBackendRoom = {
+export type BackendRoomItem = {
   id: number | string;
   name: string;
-  type?: RoomType;
-  roomType?: "SEAT" | "MEETING_ROOM" | "ROOM";
-  floor?: number;
-  capacity?: number;
-  pricePer30min?: number;
-  pricePerHour?: number;
-  rating?: number;
-  reviewCount?: number;
-  imageUrl?: string | null;
+  floor: number;
+  roomType: "SEAT" | "ROOM" | "MEETING_ROOM" | string;
+  capacity: number;
+  pricePer30min: number;
+  facilities?: string[];
+  description?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  active?: boolean;
 };
 
-function normalizeRoom(raw: RawBackendRoom): RoomSummary {
-  const resolvedType: RoomType =
-    raw.type ?? (raw.roomType === "SEAT" ? "SEAT" : "ROOM");
+function toRoomType(roomType: string | undefined): RoomType {
+  return roomType === "SEAT" ? "SEAT" : "ROOM";
+}
 
-  const resolvedPricePer30min =
-    typeof raw.pricePer30min === "number"
-      ? raw.pricePer30min
-      : typeof raw.pricePerHour === "number"
-        ? Math.round(raw.pricePerHour / 2)
-        : 0;
-
+function normalizeBackendRoom(raw: BackendRoomItem): RoomSummary {
   return {
     id: String(raw.id),
-    name: raw.name,
-    type: resolvedType,
-    floor: raw.floor ?? 1,
-    capacity: raw.capacity ?? 1,
-    pricePer30min: resolvedPricePer30min,
-    rating: raw.rating ?? 0,
-    reviewCount: raw.reviewCount ?? 0,
-    imageUrl: raw.imageUrl ?? null,
+    name: raw.name ?? "",
+    type: toRoomType(raw.roomType),
+    floor: typeof raw.floor === "number" ? raw.floor : 1,
+    capacity: typeof raw.capacity === "number" ? raw.capacity : 1,
+    pricePer30min: typeof raw.pricePer30min === "number" ? raw.pricePer30min : 0,
+    rating: 0,
+    reviewCount: 0,
+    imageUrl: null,
   };
 }
 
@@ -79,28 +72,25 @@ export async function fetchRooms(
   const seed = options.seed ?? 0;
   const params = toSearchParams(filters);
 
-  let sourceRooms: RoomSummary[] = [];
-
-  try {
-    const res = await fetch(`/api/rooms?${params.toString()}`, { cache: "no-store" });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        sourceRooms = data.map(normalizeRoom);
-      } else if (Array.isArray(data?.items)) {
-        sourceRooms = data.items.map(normalizeRoom);
-      }
-    }
-  } catch {
-    sourceRooms = [];
+  const res = await fetch(`/api/rooms?${params.toString()}`, { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error(`회의실 목록을 불러오지 못했어요 (${res.status})`);
   }
 
-  if (sourceRooms.length === 0) {
-    sourceRooms = SAMPLE_ROOMS.map(normalizeRoom);
-  }
+  const data = await res.json();
 
-  const filtered = applyClientFilters(sourceRooms, filters);
+  // 백엔드가 배열([...])로 내려주는 경우와 { items: [...] } 형태로 내려주는 경우 모두 대응
+  const rawList: BackendRoomItem[] = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.items)
+      ? data.items
+      : [];
+
+  const activeList = rawList.filter((item) => item.active !== false);
+  const normalized = activeList.map(normalizeBackendRoom);
+  const filtered = applyClientFilters(normalized, filters);
   const ordered = sortWithSeed(filtered, seed);
+
   const total = ordered.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(Math.max(1, options.page ?? 1), totalPages);

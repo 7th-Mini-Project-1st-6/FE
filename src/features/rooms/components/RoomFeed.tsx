@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Button, EmptyState, Skeleton } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
 import { fetchRooms } from "../api/fetchRooms";
 import { PAGE_SIZE } from "../constants";
 import { useRoomFilters } from "../hooks/useRoomFilters";
@@ -21,7 +21,7 @@ function SkeletonGrid({ count }: { count: number }) {
   );
 }
 
-/** 메인 회의실 목록: 필터·검색 결과 또는 전체 목록을 페이지 단위로 조회 */
+/** 메인 회의실 목록: 백엔드 /api/rooms 응답을 페이지 단위로 조회해 렌더링 */
 export function RoomFeed() {
   const { filters, resetFilters } = useRoomFilters();
   const [page, setPage] = useState(1);
@@ -45,7 +45,7 @@ export function RoomFeed() {
   const totalPages = data?.totalPages ?? 1;
   const currentPage = data?.page ?? page;
 
-  const detailQuery = toSearchParams({ ...filters, q: "", regions: [] }).toString();
+  const detailQuery = toSearchParams({ ...filters, q: "" }).toString();
 
   const heading = filters.q
     ? `'${filters.q}' 검색 결과`
@@ -87,7 +87,7 @@ export function RoomFeed() {
       {status === "success" && rooms.length === 0 && (
         <EmptyState
           title="조건에 맞는 회의실이 없어요"
-          description="지역을 넓히거나 날짜·인원 조건을 바꿔 보세요."
+          description="날짜·시간·인원 조건이나 검색어를 바꿔 보세요."
           action={
             filtered && (
               <Button variant="secondary" onClick={resetFilters}>
