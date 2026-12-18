@@ -3,17 +3,17 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageContainer } from "@/components/layout";
 import { RoomDetailSkeleton, RoomDetailView } from "@/features/rooms";
-import { getRoomDetail } from "@/features/rooms/server/room-repository";
+import { fetchRoomDetail } from "@/features/rooms/api/fetchRoomDetail";
 
 export async function generateMetadata({ params }: PageProps<"/rooms/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const room = await getRoomDetail(id);
+  const room = await fetchRoomDetail(id);
   return { title: room ? room.name : "공간을 찾을 수 없어요" };
 }
 
 async function RoomDetailContent({ params }: { params: PageProps<"/rooms/[id]">["params"] }) {
   const { id } = await params;
-  const room = await getRoomDetail(id);
+  const room = await fetchRoomDetail(id);
   if (!room) notFound();
   return <RoomDetailView room={room} />;
 }
