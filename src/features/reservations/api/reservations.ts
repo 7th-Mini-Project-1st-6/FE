@@ -7,6 +7,8 @@ import type {
   ReservationUpdateInput,
 } from "../types";
 
+import { withAuthHeaders } from "@/features/member/api/me";
+
 async function readError(res: Response) {
   const body = await res.json().catch(() => null);
   return new Error(body?.message ?? `요청에 실패했어요 (${res.status})`);
@@ -15,17 +17,31 @@ async function readError(res: Response) {
 type BackendReservation = {
   id: number | string;
   memberId?: number | string;
-  roomId: number | string;
+  roomId?: number | string;
   roomName?: string;
-  roomType?: "SEAT" | "MEETING_ROOM";
+  roomType?: "SEAT" | "MEETING_ROOM" | "ROOM" | string;
+  floor?: number;
   title?: string;
   attendeeCount?: number;
-  startAt: string;
-  endAt: string;
+  startAt?: string;
+  endAt?: string;
+  date?: string;
+  start?: string;
+  end?: string;
   status: string;
   planAtBooking?: "BASIC" | "PRO";
   totalAmount?: number;
+  totalPrice?: number;
+  paidAt?: string | null;
   cancelledAt?: string | null;
+  equipments?: Reservation["equipments"];
+  room?: {
+    id?: number | string;
+    name?: string;
+    floor?: number;
+    address?: string;
+    branchName?: string;
+  };
 };
 
 function mapStatusToTab(status: string): ReservationTab {
@@ -35,38 +51,53 @@ function mapStatusToTab(status: string): ReservationTab {
 }
 
 function normalizeReservation(item: BackendReservation): Reservation {
-  const startDate = new Date(item.startAt);
-  const endDate = new Date(item.endAt);
+  const startDate = item.startAt ? new Date(item.startAt) : null;
+  const endDate = item.endAt ? new Date(item.endAt) : null;
   const pad = (n: number) => String(n).padStart(2, "0");
 
-  const dateStr = Number.isNaN(startDate.getTime())
-    ? ""
-    : `${startDate.getFullYear()}-${pad(startDate.getMonth() + 1)}-${pad(startDate.getDate())}`;
-  const startStr = Number.isNaN(startDate.getTime())
-    ? ""
-    : `${pad(startDate.getHours())}:${pad(startDate.getMinutes())}`;
-  const endStr = Number.isNaN(endDate.getTime())
-    ? ""
-    : `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`;
+  const dateStr =
+    item.date ??
+    (startDate && !Number.isNaN(startDate.getTime())
+      ? `${startDate.getFullYear()}-${pad(startDate.getMonth() + 1)}-${pad(startDate.getDate())}`
+      : "");
+  const startStr =
+    item.start ??
+    (startDate && !Number.isNaN(startDate.getTime())
+      ? `${pad(startDate.getHours())}:${pad(startDate.getMinutes())}`
+      : "");
+  const endStr =
+    item.end ??
+    (endDate && !Number.isNaN(endDate.getTime())
+      ? `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`
+      : "");
+
+  const roomId = String(item.room?.id ?? item.roomId ?? "");
+  const roomName = item.room?.name ?? item.roomName ?? item.title ?? (roomId ? `회의실 #${roomId}` : "예약 공간");
+  const roomFloor = item.room?.floor ?? item.floor ?? 1;
+  const amount = item.totalPrice ?? item.totalAmount ?? 0;
 
   return {
     id: String(item.id),
     room: {
-      id: String(item.roomId),
-      name: item.roomName ?? item.title ?? `회의실 #${item.roomId}`,
-      branchName: item.roomType === "SEAT" ? "공용 좌석" : "회의실",
-      floor: 1,
-      address: "",
+      id: roomId,
+      name: roomName,
+      branchName:
+        item.room?.branchName ?? (item.roomType === "SEAT" ? "공용 좌석" : "회의실"),
+      floor: roomFloor,
+      address: item.room?.address ?? "",
     },
     date: dateStr,
     start: startStr,
     end: endStr,
     people: item.attendeeCount ?? 1,
-    equipments: [],
-    totalAmount: item.totalAmount ?? 0,
+    equipments: Array.isArray(item.equipments) ? item.equipments : [],
+    totalPrice: amount,
+    totalAmount: amount,
+    paidAt: item.paidAt ?? null,
     status: item.status === "CANCELLED" ? "CANCELED" : item.status,
     canceledAt: item.cancelledAt ?? null,
     refundAmount: null,
+    reviewed: false,
   } as unknown as Reservation;
 }
 
@@ -74,7 +105,7 @@ export async function fetchMyReservations(
   tab: ReservationTab,
   cursor: string | null,
 ): Promise<ReservationListResponse> {
-  const res = await fetch("/api/reservations", { cache: "no-store" });
+  const res = await fetch("/api/reservations", { cache: "no-store", headers: withAuthHeaders() });
   if (!res.ok) throw await readError(res);
 
   const data = await res.json();
@@ -103,7 +134,7 @@ export async function fetchMyReservations(
 export async function createReservation(input: ReservationInput): Promise<Reservation> {
   const res = await fetch("/api/reservations", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: withAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       roomId: Number(input.roomId),
       title: "회의실 예약",
@@ -120,6 +151,7 @@ export async function createReservation(input: ReservationInput): Promise<Reserv
 export async function cancelReservation(id: string): Promise<void> {
   const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`, {
     method: "DELETE",
+    headers: withAuthHeaders(),
   });
   if (!res.ok) throw await readError(res);
 }
@@ -146,9 +178,11 @@ export async function createReservation(input: ReservationInput): Promise<Reserv
 }*/
 
 export async function fetchReservation(id: string): Promise<Reservation> {
-  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`);
+  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`, {
+    headers: withAuthHeaders(),
+  });
   if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
-  return res.json();
+  return normalizeReservation(await res.json());
 }
 
 /** 예약 변경 (같은 회의실, 결제 금액이 같을 때만). 실패하면 서버 메시지를 담은 에러 */
@@ -158,7 +192,7 @@ export async function updateReservation(
 ): Promise<Reservation> {
   const res = await fetch(`/api/reservations/${encodeURIComponent(id)}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: withAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
@@ -170,13 +204,16 @@ export async function updateReservation(
 export async function payReservation(id: string): Promise<Payment> {
   const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/payment`, {
     method: "POST",
+    headers: withAuthHeaders(),
   });
   if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
   return res.json();
 }
 
 export async function fetchPayments(id: string): Promise<Payment[]> {
-  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/payments`);
+  const res = await fetch(`/api/reservations/${encodeURIComponent(id)}/payments`, {
+    headers: withAuthHeaders(),
+  });
   if (!res.ok) throw await readError(res);
   return res.json();
 }
