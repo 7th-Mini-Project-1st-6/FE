@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, FormEvent } from "react";
+import { validateNickname } from "@/features/member/types";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { PageContainer } from "@/components/layout";
@@ -47,6 +48,7 @@ export default function LoginPage() {
 
   // 로그인 / 회원가입 상태
   const [username, setUsername] = useState("");
+  const [nickname, setNickname] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [name, setName] = useState("");
@@ -84,6 +86,11 @@ export default function LoginPage() {
         setError("비밀번호와 비밀번호 확인이 일치하지 않습니다.");
         return;
       }
+      const nicknameErr = validateNickname(nickname);
+      if (nicknameErr) {
+        setError(nicknameErr);
+        return;
+      }
       const emailErr = checkEmailClient(email);
       if (emailErr) {
         setError(emailErr);
@@ -98,11 +105,11 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      const endpoint = viewMode === "login" ? "/api/auth/login" : "/api/auth/register";
+      const endpoint = viewMode === "login" ? "/api/auth/login" : "/api/auth/signup";
       const payload =
         viewMode === "login"
           ? { username, password }
-          : { username, password, confirmPassword, name, email, phone };
+          : { username, password, confirmPassword, nickname: nickname.trim(), name, email, phone };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -114,6 +121,10 @@ export default function LoginPage() {
       if (!res.ok) {
         setError(data.message || "처리에 실패했습니다.");
         return;
+      }
+
+      if (data.accessToken && typeof window !== "undefined") {
+        window.localStorage.setItem("accessToken", data.accessToken);
       }
 
       await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
@@ -306,6 +317,20 @@ export default function LoginPage() {
 
             {viewMode === "register" && (
               <>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-zinc-300">
+                    닉네임
+                  </label>
+                  <input
+                    type="text"
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    placeholder="2~12자 (한글, 영문, 숫자, _)"
+                    className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-white focus:outline-none"
+                    required
+                  />
+                </div>
+
                 <div>
                   <label className="block text-sm font-semibold text-zinc-200">
                     비밀번호 확인
