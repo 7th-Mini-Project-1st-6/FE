@@ -45,8 +45,6 @@ function normalizeBackendRoom(raw: BackendRoomItem): RoomSummary {
     floor: typeof raw.floor === "number" ? raw.floor : 1,
     capacity: typeof raw.capacity === "number" ? raw.capacity : 1,
     pricePer30min: typeof raw.pricePer30min === "number" ? raw.pricePer30min : 0,
-    rating: 0,
-    reviewCount: 0,
     imageUrl: null,
   };
 }
@@ -71,9 +69,7 @@ export async function fetchRooms(
   const data: BackendRoomPageResponse = await res.json();
 
   const rawList = Array.isArray(data.content) ? data.content : [];
-  const items = rawList
-    .filter((item) => item.active !== false)
-    .map(normalizeBackendRoom);
+  const items = rawList.filter((item) => item.active !== false).map(normalizeBackendRoom);
 
   const currentPage = typeof data.page === "number" ? data.page + 1 : uiPage;
   const totalPages = Math.max(1, data.totalPages ?? 1);

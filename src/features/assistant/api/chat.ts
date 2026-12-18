@@ -2,6 +2,16 @@ import type { ChatRequest, ChatStreamEvent, ConfirmResult } from "../types";
 
 const BASE = "/api/v1/ai";
 
+function buildAuthHeaders(extra?: Record<string, string>): Headers {
+  const headers = new Headers(extra);
+  const token =
+    typeof window !== "undefined" ? window.localStorage.getItem("accessToken") : null;
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  return headers;
+}
+
 /**
  * 질문을 보내고 답을 스트림으로 받는다.
  * 스트림 요청이 POST라 EventSource 대신 fetch로 받아 SSE 형식을 직접 나눈다.
@@ -13,12 +23,18 @@ export async function streamChat(
 ) {
   const res = await fetch(`${BASE}/chat/stream`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    headers: buildAuthHeaders({
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+    }),
     body: JSON.stringify(request),
     signal,
   });
   if (!res.ok || !res.body) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
+    if (res.status === 401) {
+      throw new Error(body?.message ?? "로그인이 필요합니다. 로그인 후 다시 이용해 주세요.");
+    }
     throw new Error(body?.message ?? "답변을 받지 못했어요. 잠시 뒤 다시 물어봐 주세요.");
   }
 
@@ -52,6 +68,7 @@ export async function confirmAction(token: string, conversationId: string): Prom
   const params = new URLSearchParams({ conversationId });
   const res = await fetch(`${BASE}/actions/${encodeURIComponent(token)}/confirm?${params}`, {
     method: "POST",
+    headers: buildAuthHeaders(),
   });
   const body = (await res.json().catch(() => null)) as ConfirmResult | { message?: string } | null;
   if (body && "success" in body) return body;
@@ -65,5 +82,6 @@ export async function confirmAction(token: string, conversationId: string): Prom
 export async function deleteConversation(conversationId: string) {
   await fetch(`${BASE}/conversations/${encodeURIComponent(conversationId)}`, {
     method: "DELETE",
+    headers: buildAuthHeaders(),
   }).catch(() => undefined);
 }

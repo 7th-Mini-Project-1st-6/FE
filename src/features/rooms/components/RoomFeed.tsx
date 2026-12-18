@@ -25,7 +25,6 @@ function SkeletonGrid({ count }: { count: number }) {
 export function RoomFeed() {
   const { filters, resetFilters } = useRoomFilters();
   const [page, setPage] = useState(1);
-  const [seed] = useState(() => Math.floor(Math.random() * 100000));
 
   const filterKey = toSearchParams(filters).toString();
   const filtered = hasAnyFilter(filters);
@@ -35,8 +34,8 @@ export function RoomFeed() {
   }, [filterKey]);
 
   const { data, status, error, refetch, isFetching } = useQuery({
-    queryKey: ["rooms", "paged", filterKey, page, seed],
-    queryFn: () => fetchRooms(filters, { page, pageSize: PAGE_SIZE, seed }),
+    queryKey: ["rooms", "paged", filterKey, page],
+    queryFn: () => fetchRooms(filters, { page, pageSize: PAGE_SIZE }),
     placeholderData: (prev) => prev,
   });
 
