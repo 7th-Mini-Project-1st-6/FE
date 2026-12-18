@@ -50,6 +50,32 @@ function mapStatusToTab(status: string): ReservationTab {
   return "upcoming";
 }
 
+type RawEquipmentItem = {
+  id?: number | string;
+  equipmentId?: number | string;
+  name?: string;
+  equipmentName?: string;
+  quantity?: number;
+  count?: number;
+};
+
+function normalizeEquipments(rawEquipments: unknown): Reservation["equipments"] {
+  if (!Array.isArray(rawEquipments)) return [];
+  return rawEquipments
+    .map((item) => {
+      const e = (item ?? {}) as RawEquipmentItem;
+      const id = String(e.id ?? e.equipmentId ?? "");
+      const quantity = Number(e.quantity ?? e.count ?? 0);
+      const name = e.name ?? e.equipmentName ?? (id ? `장비 #${id}` : "대여 장비");
+      return {
+        id: id as Reservation["equipments"][number]["id"],
+        name,
+        quantity,
+      };
+    })
+    .filter((e) => e.quantity > 0);
+}
+
 function normalizeReservation(item: BackendReservation): Reservation {
   const startDate = item.startAt ? new Date(item.startAt) : null;
   const endDate = item.endAt ? new Date(item.endAt) : null;
@@ -90,9 +116,12 @@ function normalizeReservation(item: BackendReservation): Reservation {
     start: startStr,
     end: endStr,
     people: item.attendeeCount ?? 1,
-    equipments: Array.isArray(item.equipments) ? item.equipments : [],
+    equipments: normalizeEquipments((item as { equipments?: unknown }).equipments),
     totalPrice: amount,
-    totalAmount: amount,
+    totalAmount:
+      item.totalAmount ??
+      (item as { totalPrice?: number }).totalPrice ??
+      0,
     paidAt: item.paidAt ?? null,
     status: item.status === "CANCELLED" ? "CANCELED" : item.status,
     canceledAt: item.cancelledAt ?? null,
@@ -126,24 +155,58 @@ export async function fetchMyReservations(
   } as ReservationListResponse;
 }
 
+function toIsoDateTime(date: string, time: string): string {
+  // "YYYY-MM-DD", "HH:mm" -> 로컬 기준 ISO 문자열 또는 백엔드 포맷에 맞게 변환
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm] = time.split(":").map(Number);
+  if ([y, m, d, hh, mm].some((n) => Number.isNaN(n))) return `${date}T${time}:00`;
+  return new Date(y, m - 1, d, hh, mm, 0).toISOString();
+}
+
 /**
  * 예약 등록 (백엔드 POST /api/reservations).
  * 화면 입력(날짜 · 시작 · 끝 · 인원)을 백엔드 모양(startAt · endAt · attendeeCount)으로 바꿔 보낸다.
  * TODO: 장비는 백엔드 장비 id(숫자)를 알아야 보낼 수 있어 아직 보내지 않는다
  */
-export async function createReservation(input: ReservationInput): Promise<Reservation> {
+export async function createReservation(input: {
+  roomId: number | string;
+  title?: string;
+  date?: string;
+  start?: string;
+  end?: string;
+  people?: number;
+  attendeeCount?: number;
+  startAt?: string;
+  endAt?: string;
+  equipments?: Array<{ equipmentId: string | number; quantity: number }>;
+}): Promise<Reservation> {
+  const startAt =
+    input.startAt ??
+    (input.date && input.start ? toIsoDateTime(input.date, input.start) : undefined);
+  const endAt =
+    input.endAt ??
+    (input.date && input.end ? toIsoDateTime(input.date, input.end) : undefined);
+  const attendeeCount = input.attendeeCount ?? input.people ?? 1;
+  const equipments = (input.equipments ?? [])
+    .filter((e) => e.quantity > 0)
+    .map((e) => ({
+      equipmentId: Number.isNaN(Number(e.equipmentId)) ? e.equipmentId : Number(e.equipmentId),
+      quantity: e.quantity,
+    }));
+
   const res = await fetch("/api/reservations", {
     method: "POST",
     headers: withAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       roomId: Number(input.roomId),
-      title: "회의실 예약",
-      attendeeCount: input.people,
-      startAt: `${input.date}T${input.start}:00`,
-      endAt: `${input.date}T${input.end}:00`,
+      title: input.title ?? "회의실 예약",
+      attendeeCount,
+      startAt,
+      endAt,
+      equipments,
     }),
   });
-  if (!res.ok) throw await readError(res);
+  if (!res.ok) throw new ReservationError((await readError(res)).message, res.status);
   return normalizeReservation(await res.json());
 }
 
